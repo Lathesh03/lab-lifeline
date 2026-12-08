@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-source);
+  --font-serif: var(--font-fraunces);
+  --color-paper: #f3ecdf;
+  --color-ink: #1b2430;
+  --color-muted: #5c5348;
+  --color-teal: #0e6b66;
+  --color-teal-dark: #084743;
+  --color-clay: #b5462a;
+  --color-card: #fffaf3;
+  --color-line: #e3d5bf;
+  --color-sample: #f6e3b2;
+  --color-good: #1f6b3a;
+}
+
+body {
+  background:
+    radial-gradient(circle at top left, rgb(14 107 102 / 0.08), transparent 32rem),
+    var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-source), "Source Sans 3", "Segoe UI", sans-serif;
+}
+
+h1,
+h2,
+.font-serif {
+  font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 20;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: white;
+  padding: 0.5rem 1rem;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
