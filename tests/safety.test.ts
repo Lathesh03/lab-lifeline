@@ -1,0 +1,75 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { HINTS_PER_HOUR, countRecentHints, isOverHintLimit } from "@/lib/rate-limit";
+import { MAX_INPUT_CHARS, scrubSecrets } from "@/lib/scrub";
+import { readSession, signSession } from "@/lib/session";
+import { demoUser } from "@/lib/demo-users";
+
+describe("secret scrubbing", () => {
+  it("removes keys, tokens, passwords, and emails and keeps the error", () => {
+    const raw = [
+      "An error occurred (UnauthorizedOperation) when calling the RunInstances operation.",
+      "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+      "aws_secret_access_key=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+      "password=hunter2",
+      "Authorization: Bearer abc.def.ghi",
+      "contact learner@example.com",
+      "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+    ].join("\n");
+    const result = scrubSecrets(raw);
+    expect(result.text).toContain("UnauthorizedOperation");
+    expect(result.text).not.toContain("AKIA");
+    expect(result.text).not.toContain("hunter2");
+    expect(result.text).not.toContain("learner@example.com");
+    expect(result.text).not.toContain("ghp_");
+    expect(result.text).not.toContain("Bearer abc");
+    expect(result.redacted).toEqual(
+      expect.arrayContaining(["aws-access-key", "aws-secret", "password", "bearer", "github-token", "email"]),
+    );
+  });
+
+  it("caps the documented input size", () => {
+    expect(MAX_INPUT_CHARS).toBe(6000);
+  });
+});
+
+describe("hint rate limit", () => {
+  it("allows 30 hints in an hour and blocks the next one", () => {
+    const now = new Date("2026-12-08T18:00:00.000Z");
+    const recent = Array.from({ length: HINTS_PER_HOUR }, (_, index) =>
+      new Date(now.getTime() - index * 1000).toISOString(),
+    );
+    expect(countRecentHints(recent, now)).toBe(30);
+    expect(isOverHintLimit(recent, now)).toBe(true);
+    const older = recent.slice(1);
+    older.push(new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString());
+    expect(isOverHintLimit(older, now)).toBe(false);
+  });
+});
+
+describe("local session cookie", () => {
+  it("round-trips a demo user and rejects a tampered token", () => {
+    const user = demoUser("learner");
+    const token = signSession(user, Date.parse("2026-12-08T18:00:00.000Z"));
+    expect(readSession(token, Date.parse("2026-12-08T19:00:00.000Z"))).toEqual(user);
+    expect(readSession(`${token}x`, Date.parse("2026-12-08T19:00:00.000Z"))).toBeNull();
+    expect(readSession(token, Date.parse("2026-12-20T19:00:00.000Z"))).toBeNull();
+  });
+});
+
+describe("migration safety", () => {
+  const sql = readFileSync("migrations/20261208200948_create_lab_lifeline_tables.sql", "utf8");
+
+  it("enables RLS, grants access, and scopes policies to the caller", () => {
+    for (const table of ["public.profiles", "public.error_reports", "public.hint_steps"]) {
+      expect(sql).toContain(`alter table ${table} enable row level security`);
+      expect(sql).toContain(`grant `);
+    }
+    expect(sql).toContain("(select auth.uid())");
+    expect(sql).not.toMatch(/using\s*\(\s*true\s*\)/i);
+    expect(sql).not.toMatch(/disable row level security/i);
+    expect(sql).not.toMatch(/security definer/i);
+    expect(sql).toContain('references auth."user"(id)');
+    expect(sql).toContain("role = 'instructor'");
+  });
+});

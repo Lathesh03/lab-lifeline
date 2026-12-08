@@ -1,0 +1,36 @@
+{
+  // Lab Lifeline — Amplify Gen 3. The local stack reads this root backend.auth.
+  // Production replaces it with env.production.backend.auth so localhost is not trusted there.
+  // Deployed Amplify URLs are trusted without an entry. Do not put secrets in this file.
+  "name": "lab-lifeline",
+  "env": {
+    "preview": {},
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "Lab Lifeline",
+          "emailAndPassword": {
+            "enabled": true,
+            "minPasswordLength": 12
+          }
+        }
+      }
+    }
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Lab Lifeline",
+      "emailAndPassword": {
+        "enabled": true,
+        "minPasswordLength": 12
+      },
+      // Origins Amplify does not host. local run trusts its own dev server without these.
+      "trustedOrigins": ["http://localhost:3000", "http://127.0.0.1:3000"]
+    }
+  }
+}
