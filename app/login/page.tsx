@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { DemoButtons } from "@/components/demo-buttons";
 import { SiteHeader } from "@/components/site-header";
+import { signInErrorMessage } from "@/lib/amplify/sign-in";
 import { getRequestContext } from "@/lib/current-user";
+import { DEMO_ACCOUNTS } from "@/lib/demo-users";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 const MESSAGES: Record<string, string> = {
-  credentials: "That email or password is not right.",
-  demo: "The demo account is not on the backend yet. Create it with the commands in the README, or run this app locally where the demo accounts are built in.",
+  demo: "The demo account could not be opened. Use the email and password below, or run this app locally where the demo accounts are built in.",
   demo_role: "Choose the learner demo or the instructor demo.",
 };
 
@@ -18,7 +19,9 @@ export default async function LoginPage({
 }) {
   const { user, mode } = await getRequestContext();
   const params = await searchParams;
-  const message = params.error ? MESSAGES[params.error] : null;
+  const learner = DEMO_ACCOUNTS.find((account) => account.role === "learner");
+  const instructor = DEMO_ACCOUNTS.find((account) => account.role === "instructor");
+  const message = params.error ? (MESSAGES[params.error] ?? signInErrorMessage(params.error)) : null;
 
   return (
     <>
@@ -68,6 +71,10 @@ export default async function LoginPage({
           <div className="mt-3">
             <DemoButtons />
           </div>
+          <p className="mt-3 text-sm text-muted">
+            Demo learner: {learner?.email} · {learner?.password}. Demo instructor: {instructor?.email} · {instructor?.password}.
+            The first sign-in on a new preview creates these accounts.
+          </p>
         </div>
       </main>
     </>

@@ -52,6 +52,8 @@ Open http://localhost:3000.
 | Learner demo | learner@example.com | LearnLab-demo-1 | Learner page |
 | Instructor demo | instructor@example.com | TeachLab-demo-1 | Instructor dashboard |
 
+On a deployed preview, those two accounts are created the first time someone signs in with these passwords. The instructor email is stored with the instructor role.
+
 The home page has both buttons. The yellow banner says **Sample data**. The hint panel says the reply came from the **local mock provider** and that no Bedrock call was made.
 
 `npm run lint` and `npm run build` should pass without AWS.
