@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 
   const result = await signInOnServer(email, password);
   if ("error" in result) {
-    return fail(request, asForm, 401, "credentials", signInErrorMessage(result.error));
+    return fail(request, asForm, 401, result.error, signInErrorMessage(result.error));
   }
   const response = asForm
     ? NextResponse.redirect(new URL("/home", request.url), 303)

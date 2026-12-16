@@ -1,4 +1,5 @@
 import { createClient, type BackendClient } from "@aws-amplifygen3/backend-client-js";
+import { DEMO_ACCOUNTS } from "@/lib/demo-users";
 import { AppError } from "@/lib/errors";
 import type { NewReportInput, StrongerHintInput } from "@/lib/memory-store";
 import { sampleInserts } from "@/lib/sample-seed";
@@ -207,7 +208,7 @@ export class AmplifyStore {
 
 export async function ensureProfile(
   client: BackendClient,
-  user: { id: string; displayName: string },
+  user: { id: string; displayName: string; email?: string },
 ): Promise<{ displayName: string; role: "learner" | "instructor" }> {
   const { data, error } = await client
     .from("profiles")
@@ -225,10 +226,12 @@ export async function ensureProfile(
       role: existing.role === "instructor" ? "instructor" : "learner",
     };
   }
+  const instructorEmail = DEMO_ACCOUNTS.find((account) => account.role === "instructor")?.email;
+  const role = user.email?.toLowerCase() === instructorEmail ? "instructor" : "learner";
   const { error: insertError } = await client.from("profiles").insert({
     user_id: user.id,
     display_name: user.displayName,
-    role: "learner",
+    role,
   });
   if (insertError) {
     console.error("insert profile", insertError.code, insertError.message);

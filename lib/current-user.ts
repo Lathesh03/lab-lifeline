@@ -39,6 +39,7 @@ export async function getRequestContext(): Promise<RequestContext> {
   });
   const profile = await ensureProfile(client, {
     id: sessionUser.id,
+    email: sessionUser.email ?? "",
     displayName: sessionUser.name?.trim() || sessionUser.email?.split("@")[0] || "Learner",
   });
   const user: SessionUser = {
