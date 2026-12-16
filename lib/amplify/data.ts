@@ -237,7 +237,7 @@ export async function ensureProfile(
     console.error("insert profile", insertError.code, insertError.message);
     throw new AppError("Your profile could not be created. Try signing in again.", 503, "database");
   }
-  return { displayName: user.displayName, role: "learner" };
+  return { displayName: user.displayName, role };
 }
 
 function toReport(row: ReportRow, hints: HintRow[]): ErrorReport {
