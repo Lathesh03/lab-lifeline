@@ -9,12 +9,28 @@ export type ErrorKind =
   | "missing-path"
   | "fallback";
 
+export type PrincipalKind = "user" | "role" | "assumed-role" | null;
+export type DenyKind = "explicit" | "implicit" | null;
+export type DenySource = "scp" | "resource" | "boundary" | "session" | "identity";
+
+export type LaterFailure = {
+  name: string;
+  action: string | null;
+  resource: string | null;
+  note: string | null;
+};
+
 export type ErrorFacts = {
   kind: ErrorKind;
   code: string | null;
   action: string | null;
   operation: string | null;
   principal: string | null;
+  principalKind: PrincipalKind;
+  /** explicit: a Deny, SCP, boundary, session policy, or resource policy. implicit: missing Allow on the caller. */
+  denyKind: DenyKind;
+  denySources: DenySource[];
+  laterFailure: LaterFailure | null;
   resource: string | null;
   host: string | null;
   port: string | null;
@@ -39,6 +55,7 @@ const OPERATION_ACTIONS: Record<string, string> = {
   PutBucketPolicy: "s3:PutBucketPolicy",
   Invoke: "lambda:InvokeFunction",
   PassRole: "iam:PassRole",
+  StartExecution: "states:StartExecution",
 };
 
 export function classifyError(text: string): ErrorKind {
@@ -63,6 +80,8 @@ export function extractErrorFacts(text: string): ErrorFacts {
   const operation = text.match(/calling the ([A-Za-z][A-Za-z0-9]+) operation/i)?.[1] ?? null;
   const explicit = text.match(/\b([a-z0-9]+):([A-Z][A-Za-z0-9]+)\b/);
   const action = explicit ? `${explicit[1]}:${explicit[2]}` : operation ? (OPERATION_ACTIONS[operation] ?? null) : null;
+  const principal = principalFrom(text);
+  const denySources = denySourcesFrom(text);
   const ssh = text.match(/connect to host (\S+) port (\d{1,5})/i);
   const host =
     kind === "ssh-timeout"
@@ -83,7 +102,11 @@ export function extractErrorFacts(text: string): ErrorFacts {
     code: text.match(/\(([A-Z][A-Za-z]{3,})\)/)?.[1] ?? null,
     action,
     operation,
-    principal: principalFrom(text),
+    principal: principal.name,
+    principalKind: principal.kind,
+    denyKind: denyKindFrom(text, denySources),
+    denySources,
+    laterFailure: laterFailureFrom(text),
     resource: resourceFrom(text),
     host,
     port,
@@ -125,13 +148,67 @@ export function unusedTokens(prior: string[], facts: ErrorFacts): string[] {
   return concreteTokens(facts).filter((token) => !prior.some((hint) => textHasToken(hint, token)));
 }
 
-function principalFrom(text: string): string | null {
-  const iam = text.match(/arn:aws:iam::\d{12}:(?:user|role)\/([A-Za-z0-9+=,.@_-]+)/);
-  if (iam?.[1]) return iam[1];
-  const assumed = text.match(/assumed-role\/([A-Za-z0-9+=,.@_-]+)\//);
-  if (assumed?.[1]) return assumed[1];
-  const named = text.match(/\bIAM\s+(?:user|role)\s+([A-Za-z0-9+=,.@_-]{2,})/i);
-  if (named?.[1] && !/^arn$/i.test(named[1])) return named[1];
+function principalFrom(text: string): { name: string | null; kind: PrincipalKind } {
+  const assumed = text.match(/assumed-role\/([A-Za-z0-9+=,.@_-]+)/i);
+  if (assumed?.[1]) return { name: assumed[1], kind: "assumed-role" };
+  const iam = text.match(/arn:aws:iam::\d{12}:(user|role)\/([A-Za-z0-9+=,.@_-]+)/);
+  if (iam?.[2]) return { name: iam[2], kind: iam[1] === "user" ? "user" : "role" };
+  const named = text.match(/\bIAM\s+(user|role)\s+([A-Za-z0-9+=,.@_-]{2,})/i);
+  if (named?.[2] && !/^arn$/i.test(named[2])) {
+    return { name: named[2], kind: named[1]?.toLowerCase() === "user" ? "user" : "role" };
+  }
+  return { name: null, kind: null };
+}
+
+function denySourcesFrom(text: string): DenySource[] {
+  const sources: DenySource[] = [];
+  if (/service control policy|\bscp\b/i.test(text)) sources.push("scp");
+  if (/resource-based policy|resource policy|bucket policy/i.test(text)) sources.push("resource");
+  if (/permissions boundary|permission boundary/i.test(text)) sources.push("boundary");
+  if (/session policy/i.test(text)) sources.push("session");
+  if (/identity-based policy/i.test(text) && /explicit deny|explicitly denied/i.test(text)) sources.push("identity");
+  return sources;
+}
+
+const CHAIN_SPLIT =
+  /(?:During handling of the above exception, another exception occurred:?|The above exception was the direct cause of the following exception:?|(?:^|\n)\s*Caused by:)/i;
+
+function laterFailureFrom(text: string): LaterFailure | null {
+  const parts = text.split(CHAIN_SPLIT);
+  let tail = parts.length >= 2 ? parts.slice(1).join("\n") : "";
+  if (!tail.trim()) {
+    const codes = [...text.matchAll(/An error occurred \(([A-Za-z][A-Za-z0-9]+)\)/g)];
+    const second = codes[1];
+    if (!second || second.index == null) return null;
+    tail = text.slice(second.index);
+  }
+  const occurred = [...tail.matchAll(/An error occurred \(([A-Za-z][A-Za-z0-9]+)\)/g)];
+  const named = [...tail.matchAll(/\b([A-Za-z][A-Za-z0-9_.]+(?:Exception|Error))\b/g)].map(
+    (match) => match[1]?.split(".").pop() ?? "",
+  );
+  const name = occurred.at(-1)?.[1] ?? named.filter(Boolean).at(-1) ?? null;
+  if (!name) return null;
+  const prefixed = tail.match(/\b([a-z0-9]+):([A-Z][A-Za-z0-9]+)\b/);
+  const operation = tail.match(/calling the ([A-Za-z][A-Za-z0-9]+) operation/i)?.[1] ?? null;
+  let action = prefixed ? `${prefixed[1]}:${prefixed[2]}` : operation;
+  if (action && !action.includes(":") && /kms/i.test(name)) action = `kms:${action}`;
+  const resource =
+    tail.match(/arn:aws:kms:[^\s"',]+/i)?.[0]?.replace(/[.,;]+$/, "") ??
+    [...tail.matchAll(/arn:aws:[a-z0-9-]+:[^\s"',]+/gi)]
+      .map((match) => match[0].replace(/[.,;]+$/, ""))
+      .find((arn) => !/:iam:|:user\/|:role\/|assumed-role/i.test(arn)) ??
+    null;
+  const note = /does(?:n't| not) exist in this region|isn'?t allowed|not allowed/i.test(tail)
+    ? "the key may be missing in this region, or this caller is not allowed to use it"
+    : null;
+  return { name, action, resource, note };
+}
+
+function denyKindFrom(text: string, sources: DenySource[]): DenyKind {
+  const external = sources.some((source) => source !== "identity");
+  if (/explicit deny|explicitly denied/i.test(text)) return "explicit";
+  if (external && /because no|denied by|with an explicit/i.test(text)) return "explicit";
+  if (/not authorized|unauthorizedoperation|accessdenied|access denied|is not authorized/i.test(text)) return "implicit";
   return null;
 }
 

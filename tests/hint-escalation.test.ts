@@ -237,6 +237,72 @@ describe("prompt and review", () => {
     expect(looksLikeFullAnswer(result.explanation)).toBe(false);
   });
 
+  it("steers an explicit deny on an assumed role, and names a later KMS failure", async () => {
+    const chained = [
+      "botocore.exceptions.ClientError: An error occurred (AccessDeniedException) when calling the StartExecution operation:",
+      "User: arn:aws:sts::111122223333:assumed-role/eks-worker-node-prod-role/botocore-session-123 is not authorized to perform: states:StartExecution",
+      "on resource: arn:aws:states:us-east-1:111122223333:stateMachine:prod-checkout",
+      "with an explicit deny in a service control policy or resource-based policy",
+      "",
+      "During handling of the above exception, another exception occurred:",
+      "",
+      "botocore.errorfactory.KMSAccessDeniedException: An error occurred (KMSAccessDeniedException) when calling the GenerateDataKey operation:",
+      "The ciphertext refers to a customer master key that does not exist in this region or you are not allowed to access it.",
+      "Key ARN: arn:aws:kms:us-east-1:111122223333:key/mrk-0123456789abcdef",
+    ].join("\n");
+    const facts = extractErrorFacts(chained);
+    expect(facts.principal).toBe("eks-worker-node-prod-role");
+    expect(facts.principalKind).toBe("assumed-role");
+    expect(facts.denyKind).toBe("explicit");
+    expect(facts.denySources).toEqual(expect.arrayContaining(["scp", "resource"]));
+    expect(facts.action).toBe("states:StartExecution");
+    expect(facts.laterFailure?.name).toBe("KMSAccessDeniedException");
+    expect(facts.laterFailure?.action).toBe("kms:GenerateDataKey");
+
+    const hints = await mockLevels(chained, "aws");
+    expectDistinct(hints);
+    expect(hints[0]).toMatch(/explicit deny/i);
+    expect(hints[0]).toMatch(/KMSAccessDeniedException/);
+    expect(hints[0]).not.toMatch(/check the iam policy/i);
+    expect(hints[1]).toContain("states:StartExecution");
+    expect(hints[1]).toContain("eks-worker-node-prod-role");
+    expect(hints[1]).toMatch(/service control policy/i);
+    expect(hints[1]).toMatch(/resource-based policy/i);
+    expect(hints[1]).toMatch(/not a user/i);
+    expect(hints[1]).toMatch(/kms:GenerateDataKey/);
+    expect(hints[2]).toMatch(/Organizations/i);
+    expect(hints[2]).toMatch(/an admin/i);
+    expect(hints[2]).toContain("arn:aws:kms:us-east-1:111122223333:key/mrk-0123456789abcdef");
+    expect(hints[2]).not.toMatch(/allows only/i);
+    expect(
+      reviewHint("Check the IAM policy attached to eks-worker-node-prod-role.", { level: 1, priorHints: [] }, facts),
+    ).toBe("wrong-cause");
+
+    const ignored = JSON.stringify({
+      explanation: "An explicit deny blocked the first call.",
+      hint: "This is an explicit deny, not a missing Allow. Adding a permission on the caller will not override it.",
+      category: "Explicit deny",
+    });
+    const replaced = await generateTieredHint(
+      { scrubbedText: chained, topic: "aws", level: 1, priorHints: [] },
+      async () => ignored,
+    );
+    expect(replaced.hint).toMatch(/KMSAccessDeniedException/);
+    expect(buildHintPrompt({ scrubbedText: chained, topic: "aws", level: 2, priorHints: [] }, facts).prompt).toContain(
+      "later failure",
+    );
+  });
+
+  it("mentions a second exception after Caused by", async () => {
+    const hints = await mockLevels(
+      "java.lang.IllegalStateException: connection failed\nCaused by: java.net.UnknownHostException: db.internal",
+      null,
+    );
+    expect(hints[0]).toMatch(/UnknownHostException/);
+    expect(hints[1]).toMatch(/UnknownHostException/);
+    expect(hints[2]).toMatch(/UnknownHostException/);
+  });
+
   it("reads the model id from the environment", () => {
     const source = readFileSync("lib/hints/bedrock.ts", "utf8");
     expect(source).toContain("process.env.BEDROCK_MODEL_ID");

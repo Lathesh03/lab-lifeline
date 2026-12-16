@@ -1,7 +1,7 @@
 import { concreteTokens, textHasToken, type ErrorFacts } from "@/lib/hints/facts";
 import type { HintLevel } from "@/lib/types";
 
-export type HintProblem = "full-answer" | "repeat" | "ungrounded" | "no-shape";
+export type HintProblem = "full-answer" | "repeat" | "ungrounded" | "no-shape" | "wrong-cause";
 
 const SHAPE_MARKERS = [
   "statement",
@@ -11,6 +11,7 @@ const SHAPE_MARKERS = [
   "security tab",
   "change only that",
   "point the command",
+  "an admin",
 ];
 
 const STOP = new Set(
@@ -53,6 +54,10 @@ export function reviewHint(
   facts: ErrorFacts,
 ): HintProblem | null {
   if (looksLikeFullAnswer(hint)) return "full-answer";
+  if (wrongCause(hint, facts)) return "wrong-cause";
+  if (facts.laterFailure && !mentionsLater(hint, facts.laterFailure, request.level)) {
+    return request.level >= 3 ? "no-shape" : "ungrounded";
+  }
   if (request.level === 1) return null;
   const tokens = concreteTokens(facts);
   const fresh = tokens.filter(
@@ -65,6 +70,33 @@ export function reviewHint(
   }
   if (!hasNewShape(hint, request.priorHints)) return "no-shape";
   return null;
+}
+
+export function steersToMissingAllow(hint: string): boolean {
+  return /check the iam policy|statement to add|allows only|add an allow on|missing allow on the/i.test(hint);
+}
+
+export function wrongCause(hint: string, facts: ErrorFacts): boolean {
+  if (facts.denyKind === "explicit" && steersToMissingAllow(hint)) return true;
+  if (facts.principalKind === "assumed-role" || facts.principalKind === "role") {
+    if (/\biam user\b/i.test(hint)) return true;
+    if (/\bthe user\b/i.test(hint) && !/\bnot (?:on |at )?(?:an iam |a )?user\b/i.test(hint)) return true;
+  }
+  return false;
+}
+
+function mentionsLater(
+  hint: string,
+  later: NonNullable<ErrorFacts["laterFailure"]>,
+  level: HintLevel,
+): boolean {
+  const text = hint.toLowerCase();
+  const named = text.includes(later.name.toLowerCase()) || /later failure|second exception|another exception/.test(text);
+  if (!named) return false;
+  if (level < 3) return true;
+  if (later.resource && textHasToken(hint, later.resource)) return true;
+  if (later.note && /region|kms|not allowed|key/.test(text)) return true;
+  return !later.resource && !later.note;
 }
 
 function hasNewShape(hint: string, prior: string[]): boolean {

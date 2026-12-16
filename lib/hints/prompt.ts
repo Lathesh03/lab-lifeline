@@ -1,6 +1,6 @@
 import { extractErrorFacts, unusedTokens, type ErrorFacts } from "@/lib/hints/facts";
 import { buildLadder } from "@/lib/hints/ladder";
-import { looksLikeFullAnswer, reviewHint, type HintProblem } from "@/lib/hints/review";
+import { looksLikeFullAnswer, reviewHint, steersToMissingAllow, type HintProblem } from "@/lib/hints/review";
 import type { HintRequest, HintResult } from "@/lib/hints/types";
 
 export const HINT_INSTRUCTIONS = `You are a lab coach for adult bootcamp learners.
@@ -11,7 +11,11 @@ Each level must be clearly more specific than the one before, using details that
 
 Level 1 names the area only (IAM, a security group, file permissions, the Docker service). Do not name the specific action, ARN, port, principal, or the edit to make.
 Level 2 names the exact thing from the error: the action, resource, principal, port, path, or rule. Do not describe the edit yet.
-Level 3 shows the shape of the fix in words: where to change it, and the outline. For IAM, that is an Allow statement for that one action and resource. For a timeout to an EC2 address on port 22, that is an inbound rule for that port from the learner's current IP on the EC2 Security tab. For a script, that is the execute bit on that file. It is still not a full answer.
+Level 3 shows the shape of the fix in words: where to change it, and the outline. For a missing Allow, that is an Allow statement for that one action and resource on that user or role. For a timeout to an EC2 address on port 22, that is an inbound rule for that port from the learner's current IP on the EC2 Security tab. For a script, that is the execute bit on that file. It is still not a full answer.
+
+When the facts say explicit deny, or the blocking policy is a service control policy, a resource-based policy, a permissions boundary, or a session policy: do not tell the learner to add an Allow. An Allow cannot override that. Level 1 says it is an explicit deny, not a missing Allow. Level 2 names the policy type written in the error, plus the action and the caller. Level 3 names the place to look (AWS Organizations for a service control policy, the resource's policy, the permissions boundary, or the session policy) and says an admin may need to change it.
+An assumed-role ARN is an IAM role, not a user. Do not call that caller a user.
+If a later failure is listed, mention it at every level. Level 1 says there is a later failure. Level 2 names that exception and its action. Level 3 names the resource or region to check. Do not describe only the first exception.
 
 Never paraphrase an earlier hint. "Check the IAM policy attached to dev-deploy-bot" and "Check the IAM policy attached to the dev-deploy-bot user" are the same hint. A timeout to an EC2 address on port 22 is not "check the network" or "make sure the host is reachable".
 
@@ -26,7 +30,7 @@ export function buildHintPrompt(request: HintRequest, facts: ErrorFacts = extrac
   const lines = [
     `Topic: ${request.topic ?? "unspecified"}`,
     `Write hint level ${request.level} only.`,
-    levelTask(request.level, unused),
+    levelTask(request.level, unused, facts),
     "",
     factBlock(facts),
     "",
@@ -48,7 +52,7 @@ export function buildRetryPrompt(
   const lines = [
     `Topic: ${request.topic ?? "unspecified"}`,
     `Write hint level ${request.level} again. The previous draft was rejected.`,
-    reasonLine(problem, unused),
+    reasonLine(problem, unused, facts),
     rejected ? `Rejected hint: ${rejected}` : "The previous draft was not valid JSON.",
     "Return the same JSON object. The hint must not paraphrase an earlier hint, and it must not be a command or a JSON policy.",
     "",
@@ -94,7 +98,10 @@ export async function generateTieredHint(
   const kept = second ?? first;
   if (!kept) return grounded;
   return clampResult({
-    explanation: looksLikeFullAnswer(kept.explanation) ? grounded.explanation : kept.explanation,
+    explanation:
+      looksLikeFullAnswer(kept.explanation) || (facts.denyKind === "explicit" && steersToMissingAllow(kept.explanation))
+        ? grounded.explanation
+        : kept.explanation,
     hint: grounded.hint,
     category: kept.category,
   });
@@ -116,7 +123,20 @@ export function tryParseHint(text: string): HintResult | null {
   return { explanation, hint, category };
 }
 
-function levelTask(level: HintRequest["level"], unused: string[]): string {
+function levelTask(level: HintRequest["level"], unused: string[], facts: ErrorFacts): string {
+  if (facts.denyKind === "explicit") {
+    if (level === 1) {
+      return "Say this is an explicit deny, not a missing Allow. Do not name the action yet. Do not tell the learner to add an Allow or to only check the IAM policy on the caller.";
+    }
+    if (level === 2) {
+      const detail = unused.length > 0 ? unused.join(", ") : "the action and the caller";
+      return `Name the deny source written in the error. Include at least one of: ${detail}. If the caller is an assumed role, say role, not user.`;
+    }
+    return "Name where an admin looks for that deny (AWS Organizations for a service control policy, the resource policy, the permissions boundary, or the session policy). Say an admin may need to change it. Do not prescribe an Allow.";
+  }
+  if (facts.principalKind === "assumed-role" && level === 1) {
+    return "Name the area only: a missing Allow on the IAM role, not on a user. Do not name the action or the role name yet.";
+  }
   if (level === 1) {
     return unused.length > 0
       ? `Name the area only. Do not mention these yet: ${unused.join(", ")}.`
@@ -130,9 +150,14 @@ function levelTask(level: HintRequest["level"], unused: string[]): string {
   return "Show the shape of the fix in one or two sentences: where to change it, and the outline of that change. Do not write JSON or a command.";
 }
 
-function reasonLine(problem: HintProblem, unused: string[]): string {
+function reasonLine(problem: HintProblem, unused: string[], facts: ErrorFacts): string {
   if (problem === "full-answer") {
     return "It included a command or a policy the learner could paste. Describe the shape in words instead.";
+  }
+  if (problem === "wrong-cause") {
+    return facts.denyKind === "explicit"
+      ? "It treated an explicit deny as a missing Allow. Say an Allow cannot override it, and name the policy type written in the error. If the caller is an assumed role, name the role, not a user."
+      : "It called a role a user. The fix is on the IAM role.";
   }
   if (problem === "no-shape") {
     return "It did not show where to make the change or the outline of that change.";
@@ -141,7 +166,8 @@ function reasonLine(problem: HintProblem, unused: string[]): string {
     return "It paraphrased an earlier hint. Add a new detail from the error.";
   }
   const detail = unused.length > 0 ? unused.join(", ") : "the action, resource, port, or path";
-  return `It did not use a new detail from the error. Include at least one of: ${detail}.`;
+  const later = facts.laterFailure ? ` Also mention the later failure ${facts.laterFailure.name}.` : "";
+  return `It did not use a new detail from the error. Include at least one of: ${detail}.${later}`;
 }
 
 function factBlock(facts: ErrorFacts): string {
@@ -150,6 +176,19 @@ function factBlock(facts: ErrorFacts): string {
   if (facts.action) rows.push(`- action: ${facts.action}`);
   if (facts.operation) rows.push(`- operation: ${facts.operation}`);
   if (facts.principal) rows.push(`- principal: ${facts.principal}`);
+  if (facts.principalKind) rows.push(`- principal kind: ${facts.principalKind}`);
+  if (facts.denyKind) {
+    rows.push(
+      `- decision: ${facts.denyKind === "explicit" ? "explicit deny (do not add an Allow)" : "missing allow on the caller"}`,
+    );
+  }
+  if (facts.denySources.length > 0) rows.push(`- deny sources: ${facts.denySources.join(", ")}`);
+  if (facts.laterFailure) {
+    const later = facts.laterFailure;
+    rows.push(
+      `- later failure: ${later.name}${later.action ? ` ${later.action}` : ""}${later.resource ? ` on ${later.resource}` : ""}${later.note ? ` (${later.note})` : ""}`,
+    );
+  }
   if (facts.resource) rows.push(`- resource: ${facts.resource}`);
   if (facts.host) rows.push(`- host: ${facts.host}`);
   if (facts.port) rows.push(`- port: ${facts.port}`);

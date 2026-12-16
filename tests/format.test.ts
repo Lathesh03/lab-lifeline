@@ -19,6 +19,15 @@ describe("local timestamps", () => {
     expect(formatWhen("not-a-time")).toBe("not-a-time");
   });
 
+  it("formats a Postgres offset timestamp in the viewer's zone", () => {
+    const iso = "2026-12-16T20:01:31.182664+00:00";
+    expect(formatWhen(iso, "America/New_York")).toBe("Dec 16, 3:01 PM");
+    expect(formatWhen(iso, "UTC")).toBe("Dec 16, 8:01 PM");
+    const script = localTimeScript("time-1", iso);
+    expect(script).toContain(iso);
+    expect(script).toContain("Intl.DateTimeFormat");
+  });
+
   it("builds a viewer-zone script and refuses to embed an unsafe value", () => {
     const script = localTimeScript("time-1", EASTERN_AFTERNOON);
     expect(script).toContain("Intl.DateTimeFormat");

@@ -9,6 +9,11 @@ export type HintLadder = {
 
 export function buildLadder(text: string, topic: Topic | null): HintLadder {
   const facts = extractErrorFacts(text);
+  return attachLater(chooseLadder(text, topic, facts), facts);
+}
+
+function chooseLadder(text: string, topic: Topic | null, facts: ErrorFacts): HintLadder {
+  if (facts.denyKind === "explicit") return explicitDenyLadder(text, facts);
   switch (facts.kind) {
     case "ssh-timeout":
       return connectionLadder(text, facts);
@@ -30,6 +35,22 @@ export function buildLadder(text: string, topic: Topic | null): HintLadder {
       if (facts.action || facts.operation) return iamLadder(facts);
       return genericLadder(topic, facts);
   }
+}
+
+function attachLater(ladder: HintLadder, facts: ErrorFacts): HintLadder {
+  const later = facts.laterFailure;
+  if (!later) return ladder;
+  const action = later.action ? ` on ${later.action}` : "";
+  const where = later.resource ? `the resource ${later.resource}` : later.name;
+  const note = later.note ? ` ${later.note[0]?.toUpperCase()}${later.note.slice(1)}.` : "";
+  return {
+    ...ladder,
+    hints: [
+      `${ladder.hints[0]} The paste also has a later failure, ${later.name}.`,
+      `${ladder.hints[1]} The later failure is ${later.name}${action}.`,
+      `${ladder.hints[2]} Also follow that later failure: check ${where}.${note}`,
+    ] as [string, string, string],
+  };
 }
 
 function connectionLadder(text: string, facts: ErrorFacts): HintLadder {
@@ -95,22 +116,114 @@ function imageLadder(facts: ErrorFacts): HintLadder {
 function iamLadder(facts: ErrorFacts): HintLadder {
   const action = facts.action ?? facts.operation ?? "the action named in the error";
   const resource = facts.resource ?? "the resource named in the error";
-  const who = facts.principal ?? "the identity that signed the call";
+  const caller = callerNoun(facts);
+  const assumed = facts.principalKind === "assumed-role";
+  const holder = facts.principalKind === "user" ? "user" : facts.principalKind ? "role" : "identity";
   return {
     category: "IAM permission denied",
-    explanation: "AWS refused this call because the identity in use is not allowed to do that action.",
+    explanation: assumed
+      ? "AWS refused this call because the IAM role that was assumed is missing an Allow. The fix is on that role, not on a user."
+      : "AWS refused this call because the identity in use is not allowed to do that action.",
     hints: [
-      "This is an IAM permission denial. Look at the policy attached to the identity that made the call, not at a different AWS service.",
-      `The refused call is ${action} on ${resource}, made by ${who}. Find that action and that resource in the policy on that identity.`,
-      `In the IAM console, open ${who} and the policy on it. The statement to add allows only ${action} on ${resource}. Change only that permission. A broader allow is not the fix.`,
+      assumed
+        ? "This is a missing Allow on the IAM role that was assumed, not an explicit deny and not a change to a user."
+        : "This is a missing Allow on the identity that made the call, not an explicit deny and not a different AWS service.",
+      `The refused call is ${action} on ${resource}, made by ${caller}. Find that action and that resource in the policy on that ${holder}.`,
+      `In the IAM console, open ${caller} and the policy on it. The statement to add allows only ${action} on ${resource}. Change only that permission. A broader allow is not the fix.`,
     ],
   };
+}
+
+function explicitDenyLadder(text: string, facts: ErrorFacts): HintLadder {
+  const action = facts.action ?? facts.operation ?? "the action named in the error";
+  const caller = callerNoun(facts);
+  const sources = sourcePhrase(facts);
+  const saysExplicit = /explicit deny|explicitly denied/i.test(text);
+  return {
+    category: "Explicit deny",
+    explanation: saysExplicit
+      ? "AWS blocked this call with an explicit deny. An Allow on the caller cannot override that deny."
+      : `AWS blocked this call in ${sources}. An Allow on the caller cannot override that.`,
+    hints: [
+      saysExplicit
+        ? "This is an explicit deny, not a missing Allow. Adding a permission on the caller will not override it."
+        : `This block comes from ${sources}, not a missing Allow on the caller. Adding a permission there will not override it.`,
+      `The denied action is ${action}${facts.resource ? ` on ${facts.resource}` : ""}, by ${caller}. ${
+        facts.principalKind === "assumed-role" ? "This call used an assumed role, so the caller is that role, not a user. " : ""
+      }The error says the deny can come from ${sources}.`,
+      `Look in ${placePhrase(facts)}. Change only the Deny that names ${action}. An admin may need to make that change.`,
+    ],
+  };
+}
+
+function callerNoun(facts: ErrorFacts): string {
+  if (facts.principalKind === "assumed-role" || facts.principalKind === "role") {
+    return facts.principal ? `the IAM role ${facts.principal}` : "the IAM role";
+  }
+  if (facts.principalKind === "user") {
+    return facts.principal ? `the IAM user ${facts.principal}` : "the IAM user";
+  }
+  return facts.principal ?? "the identity that made the call";
+}
+
+function sourcePhrase(facts: ErrorFacts): string {
+  const labels = facts.denySources.filter((source) => source !== "identity").map(sourceLabel);
+  if (facts.denySources.includes("identity")) labels.push("a Deny in an identity-based policy");
+  return joinOr(labels.length > 0 ? labels : ["a service control policy, a resource-based policy, a permissions boundary, or a session policy"]);
+}
+
+function sourceLabel(source: ErrorFacts["denySources"][number]): string {
+  switch (source) {
+    case "scp":
+      return "a service control policy";
+    case "resource":
+      return "a resource-based policy";
+    case "boundary":
+      return "a permissions boundary";
+    case "session":
+      return "a session policy";
+    default:
+      return "an identity-based policy";
+  }
+}
+
+function placePhrase(facts: ErrorFacts): string {
+  const places: string[] = [];
+  if (facts.denySources.includes("scp")) {
+    places.push("AWS Organizations, on the service control policies for this account");
+  }
+  if (facts.denySources.includes("resource")) {
+    places.push(`the resource policy on ${facts.resource ?? "the resource named in the error"}`);
+  }
+  if (facts.denySources.includes("boundary")) {
+    places.push(`the permissions boundary on ${callerNoun(facts)}`);
+  }
+  if (facts.denySources.includes("session")) {
+    places.push("the session policy passed when this role was assumed");
+  }
+  if (facts.denySources.includes("identity")) {
+    places.push(`the Deny statement on ${callerNoun(facts)}`);
+  }
+  if (places.length === 0) {
+    places.push("AWS Organizations service control policies and the resource policy");
+  }
+  return joinAnd(places);
+}
+
+function joinOr(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
+}
+
+function joinAnd(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 function s3Ladder(facts: ErrorFacts): HintLadder {
   const action = facts.action ?? "the S3 action in the error";
   const resource = facts.resource ?? "the bucket or object named in the error";
-  const who = facts.principal ?? "the identity that signed the call";
+  const who = callerNoun(facts);
   return {
     category: "S3 access denied",
     explanation: "S3 refused this call. Either the identity policy or the bucket policy can be the reason.",
