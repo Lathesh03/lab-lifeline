@@ -24,3 +24,8 @@ Proof that the AWS Amplify skill from the AWS Agent Toolkit was installed and us
 - Local `npm run dev` uses the mock hint provider because `BEDROCK_REGION` is unset. The screen says so.
 
 Not run, on purpose: `aws amplifygen3 create`, `aws amplifygen3 deploy`, `aws amplifygen3 integration connect bedrock`, `aws amplifygen3 local run`, `aws amplifygen3 local migration apply`.
+
+## 2026-12-16 — escalating hints and local times
+
+- Hint 2 was paraphrasing Hint 1. The coach prompt now says what each level must add, quotes facts taken from the scrubbed error, and includes the earlier hints. A reply that repeats an earlier hint, skips those facts, or pastes a command is retried once. If it still misses, the stored hint is a grounded sentence from the same ladder the mock provider uses. Still no full policy or command. Scrubbing, the 6,000-character cap, the hourly limit of 30, sign-in, and the model id from `AI_MODEL_ID` or `BEDROCK_MODEL_ID` are unchanged.
+- Instructor times were formatted in the server zone, so 2:27 PM US Eastern showed as 7:27 PM. Report times now render in the viewer's zone. An inline script corrects the server HTML before paint, which is the Next.js pattern that avoids a hydration mismatch.

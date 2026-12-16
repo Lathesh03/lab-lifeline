@@ -1,3 +1,12 @@
+export const LOCAL_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+};
+
+const SAFE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
+
 export function formatDuration(ms: number | null): string {
   if (ms === null || !Number.isFinite(ms) || ms < 0) return "not enough resolved reports yet";
   const minutes = Math.round(ms / 60000);
@@ -10,13 +19,22 @@ export function formatDuration(ms: number | null): string {
   return `${hours} h ${remainder} min`;
 }
 
-export function formatWhen(iso: string): string {
+export function formatWhen(iso: string, timeZone?: string): string {
   const time = Date.parse(iso);
   if (!Number.isFinite(time)) return iso;
   return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
+    ...LOCAL_TIME_OPTIONS,
+    ...(timeZone ? { timeZone } : {}),
   }).format(time);
+}
+
+/**
+ * Runs before first paint on a full page load and rewrites the timestamp in the
+ * viewer's zone. Omitting timeZone is deliberate: the browser supplies it.
+ * Returns null when the value is not a strict UTC timestamp, so it cannot be
+ * interpolated into the script as anything else.
+ */
+export function localTimeScript(id: string, iso: string): string | null {
+  if (!SAFE_ISO.test(iso)) return null;
+  return `{var n=document.getElementById(${JSON.stringify(id)});if(n){var d=new Date(${JSON.stringify(iso)});if(!Number.isNaN(d.getTime()))n.textContent=new Intl.DateTimeFormat("en-US",${JSON.stringify(LOCAL_TIME_OPTIONS)}).format(d);}}`;
 }
