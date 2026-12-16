@@ -1,0 +1,26 @@
+# Build log
+
+Proof that the AWS Amplify skill from the AWS Agent Toolkit was installed and used to build Lab Lifeline.
+
+## 2026-12-08 — Lathesh's PC
+
+- Installed AWS CLI 2.43.4.
+- Ran `aws agent-toolkit add-skill --skill-name aws-amplify`.
+- Installed aws-amplify (v3) for Claude Code at `C:\Users\lathe\.claude\skills\aws-amplify` and for Cursor at `C:\Users\lathe\.cursor\skills\aws-amplify`.
+- Confirmed with `aws agent-toolkit list-installed-skills`.
+- Screenshot: [docs/proof/2026-12-08-amplify-skill-install.png](proof/2026-12-08-amplify-skill-install.png).
+
+## 2026-12-08 — cloud agent
+
+- Installed AWS CLI 2.43.5 (`aws --version`: aws-cli/2.43.5).
+- `aws sts get-caller-identity` and `aws amplifygen3 app list` both failed with no AWS credentials. No Amplify app, backend, IAM change, Bedrock integration, or deploy was created.
+- `aws agent-toolkit add-skill --skill-name aws-amplify --agent cursor` installed aws-amplify (v3) to `~/.cursor/skills/aws-amplify`. `aws agent-toolkit list-installed-skills` showed that path. The install did not ask for AWS credentials.
+- Vendored that folder into `.cursor/skills/aws-amplify/`. The installer did not include a license file. The Apache-2.0 `LICENSE` in that folder is copied from the toolkit repository (https://github.com/aws/agent-toolkit-for-aws, `main` branch) so the notice stays with the skill.
+- Read `.cursor/skills/aws-amplify/SKILL.md` and used Amplify Gen 3 only.
+- Docker is not installed on this machine. Followed `references/backend-local-setup.md`: did not install Docker, and did not run `aws amplifygen3 local run` (it needs Docker). Did not switch to a cloud backend, because that would create an app in the account and there are no credentials.
+- `aws amplifygen3 local init --type fullstack --app lab-lifeline --skip-install` wrote `amplify.jsonc` (`references/getting-started.md`, `references/backend-start.md`, `references/backend-local-setup.md`). The deploy block uses `npx @aws-amplifygen3/adapter-nextjs` and output `.amplify`.
+- `aws amplifygen3 local migration create --description "create lab lifeline tables"` created `migrations/20261208200948_create_lab_lifeline_tables.sql` (`references/backend-migrations-create.md`). SQL in that file adds `profiles`, `error_reports`, and `hint_steps`, with grants and row level security in the same file (`references/backend-auth-grants-rls.md`, `references/backend-auth-policies.md`). `local migration apply` was not run, because the local stack is not running.
+- Sign-in code follows `references/backend-sdk-server.md` and `references/backend-page-with-login.md` (`next.config.ts` inlines `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`). The hint route follows `references/integration-aws.md` (Vercel AI SDK `ai` plus `@ai-sdk/amazon-bedrock`, model id from `BEDROCK_MODEL_ID` or `AI_MODEL_ID`, region from `BEDROCK_REGION`). It was not connected: `aws amplifygen3 integration connect bedrock` creates an account resource and needs credentials plus a yes.
+- Local `npm run dev` uses the mock hint provider because `BEDROCK_REGION` is unset. The screen says so.
+
+Not run, on purpose: `aws amplifygen3 create`, `aws amplifygen3 deploy`, `aws amplifygen3 integration connect bedrock`, `aws amplifygen3 local run`, `aws amplifygen3 local migration apply`.
