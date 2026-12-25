@@ -5,7 +5,7 @@ import { requestHint } from "@/lib/hint-service";
 import { MockHintProvider } from "@/lib/hints/mock";
 import { MemoryStore } from "@/lib/memory-store";
 import { sampleReports } from "@/lib/sample-seed";
-import { dashboardFromReports, median } from "@/lib/stats";
+import { dashboardFromReports, median, sampleDataNotice } from "@/lib/stats";
 import { MAX_INPUT_CHARS } from "@/lib/scrub";
 
 const FORBIDDEN = /chmod\s+777|AdministratorAccess|systemctl start docker|attach-user-policy|AmazonEC2FullAccess/i;
@@ -30,6 +30,12 @@ describe("dashboard math", () => {
       "Docker daemon not running",
       "Linux file permissions",
     ]);
+  });
+
+  it("says when every row is sample data, and when only some rows are", () => {
+    expect(sampleDataNotice([{ isSample: true }, { isSample: true }])).toMatch(/These reports are made-up/);
+    expect(sampleDataNotice([{ isSample: true }, { isSample: false }])).toMatch(/Some rows below/);
+    expect(sampleDataNotice([{ isSample: false }])).toBeNull();
   });
 });
 

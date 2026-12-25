@@ -41,3 +41,9 @@ Not run, on purpose: `aws amplifygen3 create`, `aws amplifygen3 deploy`, `aws am
 - Colors moved onto tokens so cards, inputs, hints, and the dashboard stay readable in both modes. The page background is one wash on `html`, which removes the faint left-edge seam.
 - Hint 1 from Bedrock sometimes arrived as `for./deploy.sh`. The learner view inserts the missing space before a relative path. Stored hints and the hint tests are unchanged.
 - Light mode is now black on white. Dark mode is white on black. Buttons, bars, and badges use the same two colors, with gray for muted labels and borders.
+
+## 2026-12-25 — QA fixes for scrubbing and the sample banner
+
+- A paste that said `secret` and then a 40-character AWS secret key kept the secret. The scrubber now removes that form as well as `aws_secret_access_key=...`.
+- The instructor banner said every report was made-up sample data even when real reports were listed too. It now says that only some rows are sample data when the list is mixed.
+- Account IDs and ARNs stay in the stored error. Hints use those values, and they are not treated as secrets.

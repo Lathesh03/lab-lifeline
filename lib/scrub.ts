@@ -6,6 +6,11 @@ const PATTERNS: { name: string; re: RegExp }[] = [
     name: "aws-secret",
     re: /(?:aws_secret_access_key|aws_session_token|secret_access_key)\s*[=:]\s*\S+/gi,
   },
+  {
+    // A pasted lab note often says "secret <40-character key>" with no equals sign.
+    name: "aws-secret",
+    re: /\bsecret\s*[=:]?\s*[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])/gi,
+  },
   { name: "password", re: /(?:password|passwd|pwd)\s*[=:]\s*\S+/gi },
   { name: "bearer", re: /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi },
   { name: "github-token", re: /\b(?:ghp_|github_pat_|gho_|ghu_|ghs_|ghr_)[A-Za-z0-9_]+/g },
@@ -25,7 +30,7 @@ export function scrubSecrets(input: string): ScrubResult {
   for (const pattern of PATTERNS) {
     pattern.re.lastIndex = 0;
     if (!pattern.re.test(text)) continue;
-    redacted.push(pattern.name);
+    if (!redacted.includes(pattern.name)) redacted.push(pattern.name);
     pattern.re.lastIndex = 0;
     text = text.replace(pattern.re, "[redacted]");
   }

@@ -39,3 +39,11 @@ export function dashboardFromReports(reports: ErrorReport[]): DashboardStats {
     includesSampleData: reports.some((report) => report.isSample),
   };
 }
+
+export function sampleDataNotice(reports: { isSample: boolean }[]): string | null {
+  if (!reports.some((report) => report.isSample)) return null;
+  if (reports.every((report) => report.isSample)) {
+    return "Sample data. These reports are made-up lab errors for the demo. They are not real learner records.";
+  }
+  return "Sample data. Some rows below are made-up lab errors for the demo. The other rows are reports from this site.";
+}

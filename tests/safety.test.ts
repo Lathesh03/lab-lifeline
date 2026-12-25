@@ -19,6 +19,7 @@ describe("secret scrubbing", () => {
     const result = scrubSecrets(raw);
     expect(result.text).toContain("UnauthorizedOperation");
     expect(result.text).not.toContain("AKIA");
+    expect(result.text).not.toContain("wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
     expect(result.text).not.toContain("hunter2");
     expect(result.text).not.toContain("learner@example.com");
     expect(result.text).not.toContain("ghp_");
@@ -26,6 +27,23 @@ describe("secret scrubbing", () => {
     expect(result.redacted).toEqual(
       expect.arrayContaining(["aws-access-key", "aws-secret", "password", "bearer", "github-token", "email"]),
     );
+  });
+
+  it("removes a secret key written after the word secret", () => {
+    const secret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+    const result = scrubSecrets(
+      `Error: AccessDenied calling PutObject with key AKIAIOSFODNN7EXAMPLE and secret ${secret}`,
+    );
+    expect(result.text).toContain("AccessDenied");
+    expect(result.text).not.toContain("AKIA");
+    expect(result.text).not.toContain(secret);
+    expect(result.redacted).toEqual(["aws-access-key", "aws-secret"]);
+  });
+
+  it("leaves an ordinary use of the word secret", () => {
+    const result = scrubSecrets("The lab says the secret is in the instructions, not in this error.");
+    expect(result.text).toContain("secret is in the instructions");
+    expect(result.redacted).toEqual([]);
   });
 
   it("caps the documented input size", () => {
