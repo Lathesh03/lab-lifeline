@@ -43,7 +43,11 @@ export function DashboardView({
           value={`${stats.resolvedAtHint1Or2Percent}%`}
           detail="Share of all reports fixed without the strongest hint."
         />
-        <Stat label="Median time to I fixed it" value={formatDuration(stats.medianResolveMs)} />
+        <Stat
+          label="Median time to I fixed it"
+          value={stats.medianResolveMs === null ? "—" : formatDuration(stats.medianResolveMs)}
+          detail={stats.medianResolveMs === null ? "Not enough resolved reports yet." : undefined}
+        />
       </dl>
 
       <section className="surface-card rounded-3xl p-5 sm:p-6" aria-labelledby="reteach-heading">
@@ -126,7 +130,7 @@ function Stat({ label, value, detail }: { label: string; value: string; detail?:
     <div className="surface-card flex h-full flex-col rounded-3xl p-4">
       <div className="mb-3 h-1 w-10 rounded-full bg-bar" aria-hidden="true" />
       <dt className="text-sm font-semibold text-muted">{label}</dt>
-      <dd className="mt-1 font-serif text-3xl font-semibold tracking-tight">{value}</dd>
+      <dd className="mt-1 font-serif text-3xl font-semibold tracking-tight break-words">{value}</dd>
       {detail ? <p className="mt-1 text-sm leading-relaxed text-muted">{detail}</p> : null}
     </div>
   );
