@@ -293,6 +293,53 @@ describe("prompt and review", () => {
     );
   });
 
+  it("coaches an SELinux denial instead of the first path's file mode", async () => {
+    const log = [
+      "2026-12-25T14:28:03.412Z systemd[1]: Starting custom-worker.service - High-Throughput Queue Worker...",
+      "2026-12-25T14:28:03.419Z (worker-bin)[4821]: custom-worker.service: Failed to attach to cgroup /sys/fs/cgroup/system.slice/custom-worker.service: No such file or directory",
+      "2026-12-25T14:28:03.421Z systemd[1]: custom-worker.service: Main process exited, code=exited, status=219/CGROUP",
+      "2026-12-25T14:28:03.425Z audit[4821]: AVC avc: denied { write } for pid=4821 comm=\"(worker-bin)\" name=\"cgroup.procs\" dev=\"cgroup2\" ino=104857 scontext=system_u:system_r:init_t:s0 tcontext=system_u:object_r:cgroup_t:s0 tclass=file permissive=0",
+      "2026-12-25T14:28:03.431Z kernel: overlayfs: upperdir is in-use as upperdir/workdir of another mount, accessing files from both mounts will result in undefined behavior.",
+      "2026-12-25T14:28:03.434Z (worker-bin)[4821]: custom-worker.service: Failed at step EXEC spawning /opt/worker/bin/worker-bin: Permission denied",
+    ].join("\n");
+    const facts = extractErrorFacts(log);
+    expect(facts.kind).toBe("selinux");
+    expect(facts.selinuxPermission).toBe("write");
+    expect(facts.selinuxName).toBe("cgroup.procs");
+    expect(facts.path).toBe("/sys/fs/cgroup/system.slice/custom-worker.service");
+    expect(facts.laterFailure?.resource).toBe("/opt/worker/bin/worker-bin");
+
+    const hints = await mockLevels(log, "linux");
+    expectDistinct(hints);
+    expect(hints[0]).toMatch(/SELinux/i);
+    expect(hints[0]).toMatch(/later failure/i);
+    expect(hints[1]).toContain("cgroup.procs");
+    expect(hints[1]).toContain("write");
+    expect(hints[1]).toContain("/sys/fs/cgroup/system.slice/custom-worker.service");
+    expect(hints[1]).not.toMatch(/who owns the file/i);
+    expect(hints[2]).toMatch(/an admin/i);
+    expect(hints[2]).toContain("/opt/worker/bin/worker-bin");
+    expect(hints[2]).not.toMatch(/setenforce|chcon|semanage/i);
+
+    const vague = JSON.stringify({
+      explanation: "The error indicates a problem with the cgroup file system.",
+      hint: "Check the cgroup configuration.",
+      category: "cgroup",
+    });
+    const replaced = await generateTieredHint(
+      { scrubbedText: log, topic: "linux", level: 1, priorHints: [] },
+      async () => vague,
+    );
+    expect(replaced.hint).toMatch(/SELinux/i);
+    expect(replaced.category).toBe("SELinux denial");
+  });
+
+  it("uses the path on the Permission denied line", async () => {
+    const hints = await mockLevels("ls /tmp/other\nbash: ./deploy.sh: Permission denied", "linux");
+    expect(hints[1]).toContain("./deploy.sh");
+    expect(hints[1]).not.toContain("/tmp/other");
+  });
+
   it("mentions a second exception after Caused by", async () => {
     const hints = await mockLevels(
       "java.lang.IllegalStateException: connection failed\nCaused by: java.net.UnknownHostException: db.internal",

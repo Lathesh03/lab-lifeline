@@ -1,6 +1,6 @@
 import { extractErrorFacts, unusedTokens, type ErrorFacts } from "@/lib/hints/facts";
 import { buildLadder } from "@/lib/hints/ladder";
-import { looksLikeFullAnswer, reviewHint, steersToMissingAllow, type HintProblem } from "@/lib/hints/review";
+import { looksLikeFullAnswer, reviewHint, type HintProblem } from "@/lib/hints/review";
 import type { HintRequest, HintResult } from "@/lib/hints/types";
 
 export const HINT_INSTRUCTIONS = `You are a lab coach for adult bootcamp learners.
@@ -15,6 +15,7 @@ Level 3 shows the shape of the fix in words: where to change it, and the outline
 
 When the facts say explicit deny, or the blocking policy is a service control policy, a resource-based policy, a permissions boundary, or a session policy: do not tell the learner to add an Allow. An Allow cannot override that. Level 1 says it is an explicit deny, not a missing Allow. Level 2 names the policy type written in the error, plus the action and the caller. Level 3 names the place to look (AWS Organizations for a service control policy, the resource's policy, the permissions boundary, or the session policy) and says an admin may need to change it.
 An assumed-role ARN is an IAM role, not a user. Do not call that caller a user.
+If the facts include an SELinux audit denial, say SELinux denied it. Do not treat that log as an ordinary file-mode problem, and do not ignore a later Permission denied line.
 If a later failure is listed, mention it at every level. Level 1 says there is a later failure. Level 2 names that exception and its action. Level 3 names the resource or region to check. Do not describe only the first exception.
 
 Never paraphrase an earlier hint. "Check the IAM policy attached to dev-deploy-bot" and "Check the IAM policy attached to the dev-deploy-bot user" are the same hint. A timeout to an EC2 address on port 22 is not "check the network" or "make sure the host is reachable".
@@ -98,12 +99,9 @@ export async function generateTieredHint(
   const kept = second ?? first;
   if (!kept) return grounded;
   return clampResult({
-    explanation:
-      looksLikeFullAnswer(kept.explanation) || (facts.denyKind === "explicit" && steersToMissingAllow(kept.explanation))
-        ? grounded.explanation
-        : kept.explanation,
+    explanation: grounded.explanation,
     hint: grounded.hint,
-    category: kept.category,
+    category: grounded.category,
   });
 }
 
@@ -154,6 +152,9 @@ function reasonLine(problem: HintProblem, unused: string[], facts: ErrorFacts): 
   if (problem === "full-answer") {
     return "It included a command or a policy the learner could paste. Describe the shape in words instead.";
   }
+  if (problem === "wrong-cause" && facts.kind === "selinux") {
+    return "It ignored the SELinux audit denial. Say SELinux denied the action, and use the permission and file name from the audit line.";
+  }
   if (problem === "wrong-cause") {
     return facts.denyKind === "explicit"
       ? "It treated an explicit deny as a missing Allow. Say an Allow cannot override it, and name the policy type written in the error. If the caller is an assumed role, name the role, not a user."
@@ -195,6 +196,10 @@ function factBlock(facts: ErrorFacts): string {
   if (facts.path) rows.push(`- path: ${facts.path}`);
   if (facts.image) rows.push(`- image: ${facts.image}`);
   if (facts.socket) rows.push(`- socket: ${facts.socket}`);
+  if (facts.selinuxPermission) rows.push(`- selinux permission: ${facts.selinuxPermission}`);
+  if (facts.selinuxName) rows.push(`- selinux file: ${facts.selinuxName}`);
+  if (facts.selinuxTarget) rows.push(`- selinux target type: ${facts.selinuxTarget}`);
+  if (facts.selinuxEnforcing) rows.push("- selinux: enforcing");
   if (rows.length === 0) return "Facts copied from the error: none. Do not invent any.";
   return ["Facts copied from the error. Use these. Do not invent others.", ...rows].join("\n");
 }

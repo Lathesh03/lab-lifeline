@@ -7,6 +7,7 @@ export type ErrorKind =
   | "s3"
   | "linux-permission"
   | "missing-path"
+  | "selinux"
   | "fallback";
 
 export type PrincipalKind = "user" | "role" | "assumed-role" | null;
@@ -37,6 +38,10 @@ export type ErrorFacts = {
   path: string | null;
   image: string | null;
   socket: string | null;
+  selinuxPermission: string | null;
+  selinuxName: string | null;
+  selinuxTarget: string | null;
+  selinuxEnforcing: boolean | null;
 };
 
 const OPERATION_ACTIONS: Record<string, string> = {
@@ -65,6 +70,7 @@ export function classifyError(text: string): ErrorKind {
   if (/pull access denied|manifest unknown/i.test(text)) return "image-pull";
   if (/unauthorizedoperation|not authorized to perform|is not authorized/i.test(text)) return "iam";
   if (/accessdenied|access denied/i.test(text)) return "s3";
+  if (/avc:\s*denied/i.test(text)) return "selinux";
   if (/permission denied/i.test(text)) return "linux-permission";
   if (/no such file or directory/i.test(text)) return "missing-path";
   return "fallback";
@@ -110,10 +116,11 @@ export function extractErrorFacts(text: string): ErrorFacts {
     resource: resourceFrom(text),
     host,
     port,
-    path:
-      kind === "linux-permission" || kind === "missing-path"
-        ? (text.match(/(\.\/[^\s:'"]+|~\/[^\s:'"]+|\/(?!var\/run\/docker\.sock)[^\s:'"]+)/)?.[1] ?? null)
-        : null,
+    path: pathFor(text, kind),
+    selinuxPermission: text.match(/avc:\s*denied\s*\{\s*([^}]+)\}/i)?.[1]?.trim() ?? null,
+    selinuxName: text.match(/\bname="([^"]+)"/i)?.[1] ?? null,
+    selinuxTarget: text.match(/\btcontext=\S+:(\S+):s\d/i)?.[1] ?? null,
+    selinuxEnforcing: /permissive=0/i.test(text) ? true : /permissive=1/i.test(text) ? false : null,
     image:
       kind === "image-pull"
         ? (text.match(/pull access denied for ([^\s,]+)/i)?.[1] ?? text.match(/manifest for ([^\s,]+)/i)?.[1] ?? null)
@@ -133,7 +140,24 @@ export function concreteTokens(facts: ErrorFacts): string[] {
   if (facts.path) tokens.push(facts.path);
   if (facts.image) tokens.push(facts.image);
   if (facts.socket) tokens.push(facts.socket);
+  if (facts.selinuxName) tokens.push(facts.selinuxName);
   return tokens;
+}
+
+function pathFor(text: string, kind: ErrorKind): string | null {
+  if (kind === "linux-permission") return pathOnLine(text, /permission denied/i) ?? firstPath(text);
+  if (kind === "missing-path") return pathOnLine(text, /no such file/i) ?? firstPath(text);
+  if (kind === "selinux") return pathOnLine(text, /no such file|cgroup/i) ?? firstPath(text);
+  return null;
+}
+
+function pathOnLine(text: string, pattern: RegExp): string | null {
+  const line = text.split(/\n/).find((item) => pattern.test(item));
+  return line ? firstPath(line) : null;
+}
+
+function firstPath(text: string): string | null {
+  return text.match(/(\.\/[^\s:'"]+|~\/[^\s:'"]+|\/(?!var\/run\/docker\.sock)[^\s:'"]+)/)?.[1] ?? null;
 }
 
 export function textHasToken(text: string, token: string): boolean {
@@ -179,7 +203,7 @@ function laterFailureFrom(text: string): LaterFailure | null {
   if (!tail.trim()) {
     const codes = [...text.matchAll(/An error occurred \(([A-Za-z][A-Za-z0-9]+)\)/g)];
     const second = codes[1];
-    if (!second || second.index == null) return null;
+    if (!second || second.index == null) return laterLogFailure(text);
     tail = text.slice(second.index);
   }
   const occurred = [...tail.matchAll(/An error occurred \(([A-Za-z][A-Za-z0-9]+)\)/g)];
@@ -198,10 +222,22 @@ function laterFailureFrom(text: string): LaterFailure | null {
       .map((match) => match[0].replace(/[.,;]+$/, ""))
       .find((arn) => !/:iam:|:user\/|:role\/|assumed-role/i.test(arn)) ??
     null;
-  const note = /does(?:n't| not) exist in this region|isn'?t allowed|not allowed/i.test(tail)
+  const note = /does(?:n't| not) exist(?:, does not exist)? in this region|isn'?t allowed|not allowed/i.test(tail)
     ? "the key may be missing in this region, or this caller is not allowed to use it"
     : null;
   return { name, action, resource, note };
+}
+
+function laterLogFailure(text: string): LaterFailure | null {
+  if (!/avc:\s*denied/i.test(text)) return null;
+  const line = text.split(/\n/).filter((item) => /permission denied/i.test(item)).at(-1);
+  if (!line) return null;
+  return {
+    name: "Permission denied",
+    action: null,
+    resource: firstPath(line),
+    note: "the service also failed while starting that program",
+  };
 }
 
 function denyKindFrom(text: string, sources: DenySource[]): DenyKind {

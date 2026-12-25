@@ -33,6 +33,9 @@ const FULL_ANSWER = [
   /\bAmazonEC2FullAccess\b/,
   /\battach-user-policy\b/i,
   /\bchmod\s+777\b/,
+  /\bsetenforce\b/i,
+  /\bchcon\b/i,
+  /\bsemanage\b/i,
 ];
 
 export function looksLikeFullAnswer(hint: string): boolean {
@@ -55,6 +58,7 @@ export function reviewHint(
 ): HintProblem | null {
   if (looksLikeFullAnswer(hint)) return "full-answer";
   if (wrongCause(hint, facts)) return "wrong-cause";
+  if (facts.kind === "selinux" && !/selinux|avc|audit/i.test(hint)) return "wrong-cause";
   if (facts.laterFailure && !mentionsLater(hint, facts.laterFailure, request.level)) {
     return request.level >= 3 ? "no-shape" : "ungrounded";
   }

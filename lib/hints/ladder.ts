@@ -31,6 +31,8 @@ function chooseLadder(text: string, topic: Topic | null, facts: ErrorFacts): Hin
       return permissionLadder(facts);
     case "missing-path":
       return missingLadder(facts);
+    case "selinux":
+      return selinuxLadder(facts);
     default:
       if (facts.action || facts.operation) return iamLadder(facts);
       return genericLadder(topic, facts);
@@ -231,6 +233,23 @@ function s3Ladder(facts: ErrorFacts): HintLadder {
       "S3 refused this call. Look at the identity that signed it and at the bucket policy, not at a different service.",
       `The refused call is ${action} on ${resource}, made by ${who}. Find that action on that resource in both policies.`,
       `The statement to add allows only ${action} on ${resource} for ${who}. Change only that permission. A deny in the bucket policy still blocks the call even when the identity policy allows it.`,
+    ],
+  };
+}
+
+function selinuxLadder(facts: ErrorFacts): HintLadder {
+  const permission = facts.selinuxPermission ?? "the permission in the audit line";
+  const name = facts.selinuxName ?? "the file named in the audit line";
+  const path = facts.path ?? "the path in the log";
+  const target = facts.selinuxTarget ? ` The target type is ${facts.selinuxTarget}.` : "";
+  const enforcing = facts.selinuxEnforcing ? " SELinux is enforcing, so this denial blocked the service." : "";
+  return {
+    category: "SELinux denial",
+    explanation: "SELinux denied an action while this service was starting. The later Permission denied line is part of the same failure.",
+    hints: [
+      "SELinux denied an action while this service was starting. Read the audit denial, not only the last line.",
+      `The audit line denied { ${permission} } on ${name}, for ${path}.${target}${enforcing}`,
+      `Check the SELinux label on ${path} and whether that service is allowed to ${permission} ${name}. An admin may need to change the policy. Change only the denial the audit line names.`,
     ],
   };
 }
