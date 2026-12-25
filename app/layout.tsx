@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, Source_Sans_3 } from "next/font/google";
+import { InlineScript } from "@/components/inline-script";
+import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const source = Source_Sans_3({
@@ -23,7 +25,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${source.variable} ${fraunces.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${source.variable} ${fraunces.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        <InlineScript html={THEME_BOOT_SCRIPT} />
+      </head>
       <body className="min-h-full text-ink">
         <a className="skip-link" href="#main">
           Skip to content

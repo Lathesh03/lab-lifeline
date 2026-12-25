@@ -20,14 +20,14 @@ export default async function InstructorPage({
   return (
     <>
       <SiteHeader user={user} mode={mode} />
-      <main id="main" className="mx-auto max-w-5xl px-4 py-8">
+      <main id="main" className="mx-auto max-w-5xl px-4 py-8 sm:py-10">
         {user.role !== "instructor" ? (
           <section className="max-w-xl">
             <h1 className="font-serif text-4xl font-semibold">Instructor dashboard</h1>
             <p className="mt-3 text-muted">
               This view is for instructor accounts. Your learner reports stay private to you.
             </p>
-            <Link className="mt-5 inline-flex min-h-11 items-center rounded-full bg-teal px-5 font-semibold text-white" href="/learner">
+            <Link className="btn-primary mt-5 px-5" href="/learner">
               Back to your hints
             </Link>
           </section>

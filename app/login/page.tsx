@@ -25,16 +25,19 @@ export default async function LoginPage({
 
   return (
     <>
-      <SiteHeader user={user} mode={mode} />
-      <main id="main" className="mx-auto grid max-w-xl gap-6 px-4 py-10">
-        <h1 className="font-serif text-4xl font-semibold">Sign in</h1>
-        <p className="text-muted">Use a demo account, or the email and password for this lab.</p>
+      <SiteHeader user={user} mode={mode} showSignIn={false} />
+      <main id="main" className="mx-auto grid max-w-xl gap-6 px-4 py-10 sm:py-14">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-teal-dark">Lab Lifeline</p>
+          <h1 className="mt-2 font-serif text-4xl font-semibold">Sign in</h1>
+          <p className="mt-2 leading-relaxed text-muted">Use a demo account, or the email and password for this lab.</p>
+        </div>
         {message ? (
-          <p className="rounded-2xl bg-sample px-4 py-3 font-semibold" role="alert">
+          <p className="rounded-2xl border border-sample-line bg-sample px-4 py-3 font-semibold" role="alert">
             {message}
           </p>
         ) : null}
-        <form className="grid gap-4 rounded-3xl border border-line bg-card p-5" action="/api/auth/login" method="post">
+        <form className="surface-card grid gap-4 rounded-3xl p-5 sm:p-6" action="/api/auth/login" method="post">
           <div className="grid gap-2">
             <label className="font-semibold" htmlFor="email">
               Email
@@ -45,7 +48,7 @@ export default async function LoginPage({
               type="email"
               autoComplete="username"
               required
-              className="min-h-12 rounded-2xl border border-line px-3"
+              className="field-control min-h-12 rounded-2xl px-3"
             />
           </div>
           <div className="grid gap-2">
@@ -59,19 +62,19 @@ export default async function LoginPage({
               autoComplete="current-password"
               required
               minLength={8}
-              className="min-h-12 rounded-2xl border border-line px-3"
+              className="field-control min-h-12 rounded-2xl px-3"
             />
           </div>
-          <button className="min-h-12 rounded-full bg-teal font-semibold text-white" type="submit">
+          <button className="btn-primary px-5" type="submit">
             Sign in
           </button>
         </form>
-        <div>
+        <div className="surface-card rounded-3xl p-5">
           <h2 className="font-semibold">Or open a demo</h2>
           <div className="mt-3">
             <DemoButtons />
           </div>
-          <p className="mt-3 text-sm text-muted">
+          <p className="mt-3 text-sm leading-relaxed text-muted">
             Demo learner: {learner?.email} · {learner?.password}. Demo instructor: {instructor?.email} · {instructor?.password}.
             The first sign-in on a new preview creates these accounts.
           </p>

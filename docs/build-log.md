@@ -34,3 +34,10 @@ Not run, on purpose: `aws amplifygen3 create`, `aws amplifygen3 deploy`, `aws am
 - Preview clocks stayed on UTC. Database timestamps use `+00:00`, and the browser script only accepted a `Z` suffix, so it never ran and the server text stayed. The script now accepts offsets, and the clock also updates to the viewer's zone after the page loads.
 - A traceback with a later exception (for example a KMS failure after a Step Functions deny) is mentioned at each hint level.
 - A systemd log with an SELinux AVC denial was coached as an ordinary file-permission problem, and Hint 2 talked about the first path in the log. An AVC denial is now its own case: the hints name the denied permission and file, and they still mention a later Permission denied on the program the service tried to start.
+
+## 2026-12-25 — light and dark mode, and a quieter layout
+
+- The header now has a light/dark toggle. The first visit follows the computer. A click is stored in the browser. An inline script sets the theme before first paint so the page does not flash the other mode.
+- Colors moved onto tokens so cards, inputs, hints, and the dashboard stay readable in both modes. The page background is one wash on `html`, which removes the faint left-edge seam.
+- Hint 1 from Bedrock sometimes arrived as `for./deploy.sh`. The learner view inserts the missing space before a relative path. Stored hints and the hint tests are unchanged.
+- Light mode is now black on white. Dark mode is white on black. Buttons, bars, and badges use the same two colors, with gray for muted labels and borders.

@@ -11,7 +11,7 @@ export default async function HomePage() {
   return (
     <>
       <SiteHeader user={user} mode={mode} />
-      <main id="main" className="mx-auto grid max-w-5xl gap-10 px-4 py-10">
+      <main id="main" className="mx-auto grid max-w-5xl gap-10 px-4 py-10 sm:py-14">
         <section className="max-w-3xl">
           <p className="text-sm font-semibold uppercase tracking-wide text-teal-dark">For bootcamp learners</p>
           <h1 className="mt-2 font-serif text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
@@ -23,7 +23,7 @@ export default async function HomePage() {
           <div className="mt-6">
             <DemoButtons />
           </div>
-          <p className="mt-3 text-sm text-muted">
+          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">
             Demo learner: {learner?.email} · {learner?.password}. Demo instructor: {instructor?.email} · {instructor?.password}. These accounts use made-up sample errors. No real learner data.
           </p>
         </section>
@@ -34,10 +34,10 @@ export default async function HomePage() {
             ["2", "Read the hint", "Plain words first, then a stronger hint if you are still stuck. Never the full answer."],
             ["3", "Mark it fixed", "The dashboard records the hint you needed and how long it took."],
           ].map(([step, title, body]) => (
-            <article key={step} className="rounded-3xl border border-line bg-card p-5">
-              <p className="font-serif text-3xl text-teal">{step}</p>
+            <article key={step} className="surface-card rounded-3xl p-5">
+              <p className="font-serif text-3xl text-teal-dark">{step}</p>
               <h2 className="mt-2 text-xl font-semibold">{title}</h2>
-              <p className="mt-2 text-muted">{body}</p>
+              <p className="mt-2 leading-relaxed text-muted">{body}</p>
             </article>
           ))}
         </section>

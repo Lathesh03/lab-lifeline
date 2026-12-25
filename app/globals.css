@@ -1,25 +1,114 @@
 @import "tailwindcss";
 
+:root,
+[data-theme="light"] {
+  --paper: #ffffff;
+  --ink: #111111;
+  --muted: #4d4d4d;
+  --teal: #111111;
+  --teal-dark: #333333;
+  --bar: #111111;
+  --clay: #111111;
+  --clay-dark: #333333;
+  --card: #ffffff;
+  --line: #d6d6d6;
+  --line-strong: #767676;
+  --sample: #f0f0f0;
+  --sample-line: #767676;
+  --good: #111111;
+  --good-bg: #ececec;
+  --field: #ffffff;
+  --hint: #f3f3f3;
+  --on-accent: #ffffff;
+  --shadow: 0 10px 30px rgb(0 0 0 / 0.06);
+  --focus: #111111;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #000000;
+  --ink: #ffffff;
+  --muted: #c8c8c8;
+  --teal: #ffffff;
+  --teal-dark: #e6e6e6;
+  --bar: #ffffff;
+  --clay: #ffffff;
+  --clay-dark: #e6e6e6;
+  --card: #141414;
+  --line: #3a3a3a;
+  --line-strong: #8f8f8f;
+  --sample: #1f1f1f;
+  --sample-line: #8f8f8f;
+  --good: #ffffff;
+  --good-bg: #1f1f1f;
+  --field: #0a0a0a;
+  --hint: #1c1c1c;
+  --on-accent: #000000;
+  --shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  --focus: #ffffff;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #000000;
+    --ink: #ffffff;
+    --muted: #c8c8c8;
+    --teal: #ffffff;
+    --teal-dark: #e6e6e6;
+    --bar: #ffffff;
+    --clay: #ffffff;
+    --clay-dark: #e6e6e6;
+    --card: #141414;
+    --line: #3a3a3a;
+    --line-strong: #8f8f8f;
+    --sample: #1f1f1f;
+    --sample-line: #8f8f8f;
+    --good: #ffffff;
+    --good-bg: #1f1f1f;
+    --field: #0a0a0a;
+    --hint: #1c1c1c;
+    --on-accent: #000000;
+    --shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+    --focus: #ffffff;
+    color-scheme: dark;
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-source);
   --font-serif: var(--font-fraunces);
-  --color-paper: #f3ecdf;
-  --color-ink: #1b2430;
-  --color-muted: #5c5348;
-  --color-teal: #0e6b66;
-  --color-teal-dark: #084743;
-  --color-clay: #b5462a;
-  --color-card: #fffaf3;
-  --color-line: #e3d5bf;
-  --color-sample: #f6e3b2;
-  --color-good: #1f6b3a;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-teal: var(--teal);
+  --color-teal-dark: var(--teal-dark);
+  --color-bar: var(--bar);
+  --color-clay: var(--clay);
+  --color-clay-dark: var(--clay-dark);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-sample: var(--sample);
+  --color-sample-line: var(--sample-line);
+  --color-good: var(--good);
+  --color-good-bg: var(--good-bg);
+  --color-field: var(--field);
+  --color-hint: var(--hint);
+  --color-on-accent: var(--on-accent);
+}
+
+html {
+  min-height: 100%;
+  background-color: var(--paper);
+  color: var(--ink);
 }
 
 body {
-  background:
-    radial-gradient(circle at top left, rgb(14 107 102 / 0.08), transparent 32rem),
-    var(--color-paper);
-  color: var(--color-ink);
+  min-height: 100%;
+  background: transparent;
+  color: var(--ink);
   font-family: var(--font-source), "Source Sans 3", "Segoe UI", sans-serif;
 }
 
@@ -30,7 +119,7 @@ h2,
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-teal);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -40,11 +129,159 @@ h2,
   top: -4rem;
   z-index: 20;
   border-radius: 999px;
-  background: var(--color-ink);
-  color: white;
+  background: var(--ink);
+  color: var(--paper);
   padding: 0.5rem 1rem;
 }
 
 .skip-link:focus {
   top: 1rem;
+}
+
+.theme-icon-sun,
+.theme-icon-moon {
+  display: none;
+}
+
+[data-theme="light"] .theme-icon-moon,
+:root:not([data-theme]) .theme-icon-moon {
+  display: block;
+}
+
+[data-theme="dark"] .theme-icon-sun {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-icon-moon {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .theme-icon-sun {
+    display: block;
+  }
+}
+
+.surface-card {
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.field-control {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  background: var(--field);
+  color: var(--ink);
+}
+
+.field-control::placeholder {
+  color: var(--muted);
+}
+
+.btn-primary,
+.btn-accent,
+.btn-secondary,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 999px;
+  font-weight: 650;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.btn-primary {
+  background: var(--teal);
+  color: var(--on-accent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--teal-dark);
+  color: var(--on-accent);
+}
+
+.btn-accent {
+  background: var(--clay);
+  color: var(--on-accent);
+}
+
+.btn-accent:hover:not(:disabled) {
+  background: var(--clay-dark);
+}
+
+.btn-secondary {
+  border: 1px solid var(--teal);
+  background: var(--card);
+  color: var(--teal-dark);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--hint);
+}
+
+.btn-ghost {
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--hint);
+}
+
+.btn-primary:disabled,
+.btn-accent:disabled,
+.btn-secondary:disabled,
+.btn-ghost:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.chip {
+  border: 1px solid var(--line-strong);
+  background: var(--hint);
+  color: var(--ink);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.chip:hover {
+  border-color: var(--teal);
+  background: var(--card);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.report-snippet {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
