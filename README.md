@@ -54,9 +54,9 @@ Open http://localhost:3000.
 
 On a deployed preview, those two accounts are created the first time someone signs in with these passwords. The instructor email is stored with the instructor role.
 
-The home page has both buttons. The yellow banner says **Sample data**. The hint panel says the reply came from the **local mock provider** and that no Bedrock call was made.
+The home page has both buttons. The sample banner says **Sample data**. The hint panel says the reply came from the **local mock provider** and that no Bedrock call was made.
 
-The header has a light/dark toggle. The first visit follows the computer's color scheme. A click is saved in the browser and kept across pages.
+The header has a light/dark toggle. Light mode is black text on white. Dark mode is white text on black. The first visit follows the computer's color scheme. A click is saved in the browser and kept across pages.
 
 `npm run lint` and `npm run build` should pass without AWS.
 

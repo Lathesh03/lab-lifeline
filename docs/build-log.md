@@ -40,3 +40,4 @@ Not run, on purpose: `aws amplifygen3 create`, `aws amplifygen3 deploy`, `aws am
 - The header now has a light/dark toggle. The first visit follows the computer. A click is stored in the browser. An inline script sets the theme before first paint so the page does not flash the other mode.
 - Colors moved onto tokens so cards, inputs, hints, and the dashboard stay readable in both modes. The page background is one wash on `html`, which removes the faint left-edge seam.
 - Hint 1 from Bedrock sometimes arrived as `for./deploy.sh`. The learner view inserts the missing space before a relative path. Stored hints and the hint tests are unchanged.
+- Light mode is now black on white. Dark mode is white on black. Buttons, bars, and badges use the same two colors, with gray for muted labels and borders.
