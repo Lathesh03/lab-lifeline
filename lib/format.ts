@@ -7,6 +7,14 @@ export const LOCAL_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 
 const SAFE_ISO = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?)$/;
 
+/**
+ * Bedrock sometimes drops the space before a relative path, so a hint reads
+ * "for./deploy.sh". This only repairs display text. Stored hints stay as written.
+ */
+export function formatCoachText(text: string): string {
+  return text.replace(/([A-Za-z0-9])(\.\/)/g, "$1 $2");
+}
+
 export function formatDuration(ms: number | null): string {
   if (ms === null || !Number.isFinite(ms) || ms < 0) return "not enough resolved reports yet";
   const minutes = Math.round(ms / 60000);

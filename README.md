@@ -56,6 +56,8 @@ On a deployed preview, those two accounts are created the first time someone sig
 
 The home page has both buttons. The yellow banner says **Sample data**. The hint panel says the reply came from the **local mock provider** and that no Bedrock call was made.
 
+The header has a light/dark toggle. The first visit follows the computer's color scheme. A click is saved in the browser and kept across pages.
+
 `npm run lint` and `npm run build` should pass without AWS.
 
 The local demo signs a cookie with a development-only secret. Do not put this mode on the public internet. A deployed Amplify app uses the backend session instead. If you ever run local mode somewhere shared, set `LAB_LIFELINE_SESSION_SECRET` to a long random string.

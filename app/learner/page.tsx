@@ -14,9 +14,9 @@ export default async function LearnerPage() {
   return (
     <>
       <SiteHeader user={user} mode={mode} />
-      <main id="main" className="mx-auto max-w-5xl px-4 py-8">
+      <main id="main" className="mx-auto max-w-5xl px-4 py-8 sm:py-10">
         {user.role === "instructor" ? (
-          <p className="mb-4 rounded-2xl bg-card px-4 py-3 text-sm">
+          <p className="surface-card mb-4 rounded-2xl px-4 py-3 text-sm">
             You are signed in as an instructor. This is the learner view. The class dashboard is on the Dashboard link.
           </p>
         ) : null}
