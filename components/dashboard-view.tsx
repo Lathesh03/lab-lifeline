@@ -1,5 +1,6 @@
 import { LocalTime } from "@/components/local-time";
 import { formatDuration } from "@/lib/format";
+import { sampleDataNotice } from "@/lib/stats";
 import type { DashboardStats, ErrorReport } from "@/lib/types";
 
 export function DashboardView({
@@ -13,6 +14,7 @@ export function DashboardView({
 }) {
   const max = stats.categories[0]?.count ?? 1;
   const reteach = stats.categories.slice(0, 3).map((item) => item.category);
+  const sampleNotice = sampleDataNotice(reports);
 
   return (
     <div className="grid gap-6">
@@ -24,9 +26,9 @@ export function DashboardView({
         </p>
       </div>
 
-      {stats.includesSampleData ? (
+      {sampleNotice ? (
         <p className="rounded-2xl border border-sample-line bg-sample px-4 py-3 font-semibold" role="note">
-          Sample data. These reports are made-up lab errors for the demo. They are not real learner records.
+          {sampleNotice}
         </p>
       ) : null}
       {notice ? (
