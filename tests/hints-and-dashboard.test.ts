@@ -92,6 +92,9 @@ describe("hint flow", () => {
       body: { reportId: first.report.id },
     });
     expect(third.report.hintLevelReached).toBe(3);
+    expect(third.report.hints[2]?.hintText).not.toBe(second.report.hints[1]?.hintText);
+    expect(third.report.hints[2]?.hintText).not.toBe(first.report.hints[0]?.hintText);
+    expect(third.report.hints[2]?.hintText).not.toMatch(FORBIDDEN);
     await expect(
       requestHint({
         user,

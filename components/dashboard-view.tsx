@@ -1,4 +1,5 @@
-import { formatDuration, formatWhen } from "@/lib/format";
+import { LocalTime } from "@/components/local-time";
+import { formatDuration } from "@/lib/format";
 import type { DashboardStats, ErrorReport } from "@/lib/types";
 
 export function DashboardView({
@@ -96,7 +97,7 @@ export function DashboardView({
                 Hint {report.hintLevelReached}
                 {report.resolved ? " · fixed" : " · still open"}
                 {" · "}
-                {formatWhen(report.createdAt)}
+                <LocalTime iso={report.createdAt} />
               </p>
             </li>
           ))}

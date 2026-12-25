@@ -24,3 +24,13 @@ Proof that the AWS Amplify skill from the AWS Agent Toolkit was installed and us
 - Local `npm run dev` uses the mock hint provider because `BEDROCK_REGION` is unset. The screen says so.
 
 Not run, on purpose: `aws amplifygen3 create`, `aws amplifygen3 deploy`, `aws amplifygen3 integration connect bedrock`, `aws amplifygen3 local run`, `aws amplifygen3 local migration apply`.
+
+## 2026-12-16 — escalating hints and local times
+
+- Hint 2 was paraphrasing Hint 1. The coach prompt now says what each level must add, quotes facts taken from the scrubbed error, and includes the earlier hints. A reply that repeats an earlier hint, skips those facts, or pastes a command is retried once. If it still misses, the stored hint is a grounded sentence from the same ladder the mock provider uses. Still no full policy or command. Scrubbing, the 6,000-character cap, the hourly limit of 30, sign-in, and the model id from `AI_MODEL_ID` or `BEDROCK_MODEL_ID` are unchanged.
+- Instructor times were formatted in the server zone, so 2:27 PM US Eastern showed as 7:27 PM. Report times now render in the viewer's zone. An inline script corrects the server HTML before paint, which is the Next.js pattern that avoids a hydration mismatch.
+- A new preview backend has no users, so the documented demo passwords were rejected. The first sign-in with those passwords creates the account. `instructor@example.com` may store the instructor role.
+- An explicit deny (service control policy, resource policy, permissions boundary, or session policy) was coached like a missing Allow. Those hints now say an Allow cannot override it, name the policy type in the error, and point an admin at that place. An assumed role is described as a role, not a user.
+- Preview clocks stayed on UTC. Database timestamps use `+00:00`, and the browser script only accepted a `Z` suffix, so it never ran and the server text stayed. The script now accepts offsets, and the clock also updates to the viewer's zone after the page loads.
+- A traceback with a later exception (for example a KMS failure after a Step Functions deny) is mentioned at each hint level.
+- A systemd log with an SELinux AVC denial was coached as an ordinary file-permission problem, and Hint 2 talked about the first path in the log. An AVC denial is now its own case: the hints name the denied permission and file, and they still mention a later Permission denied on the program the service tried to start.
