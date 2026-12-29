@@ -3,6 +3,7 @@ import { DEMO_ACCOUNTS } from "@/lib/demo-users";
 import { AppError } from "@/lib/errors";
 import type { NewReportInput, StrongerHintInput } from "@/lib/memory-store";
 import { sampleInserts } from "@/lib/sample-seed";
+import { scrubStoredReport } from "@/lib/scrub";
 import { isHintLevel, isTopic, type ErrorReport, type HintLevel, type HintStep, type SessionUser } from "@/lib/types";
 
 type ReportRow = {
@@ -122,6 +123,15 @@ export class AmplifyStore {
       if (error) this.fail(error, "resolve report");
     }
     return this.getReport(user, id);
+  }
+
+  async deleteReport(user: SessionUser, id: string): Promise<boolean> {
+    const current = await this.getReport(user, id);
+    if (!current) return false;
+    if (user.role !== "instructor" && current.userId !== user.id) return false;
+    const { error } = await this.client.from("error_reports").delete().eq("id", id);
+    if (error) this.fail(error, "delete report");
+    return true;
   }
 
   async reloadSample(user: SessionUser): Promise<void> {
@@ -250,7 +260,7 @@ function toReport(row: ReportRow, hints: HintRow[]): ErrorReport {
       createdAt: hint.created_at,
     }))
     .sort((a, b) => a.level - b.level);
-  return {
+  return scrubStoredReport({
     id: String(row.id),
     userId: row.user_id,
     learnerLabel: row.learner_label,
@@ -264,5 +274,5 @@ function toReport(row: ReportRow, hints: HintRow[]): ErrorReport {
     createdAt: row.created_at,
     resolvedAt: row.resolved_at,
     hints: steps,
-  };
+  });
 }

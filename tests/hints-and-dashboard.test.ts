@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import { requestHint } from "@/lib/hint-service";
 import { MockHintProvider } from "@/lib/hints/mock";
 import { MemoryStore } from "@/lib/memory-store";
+import { hiddenReportsNote, recentReports } from "@/lib/reports";
 import { sampleReports } from "@/lib/sample-seed";
 import { dashboardFromReports, median, sampleDataNotice } from "@/lib/stats";
 import { MAX_INPUT_CHARS } from "@/lib/scrub";
@@ -34,7 +35,7 @@ describe("dashboard math", () => {
 
   it("says when every row is sample data, and when only some rows are", () => {
     expect(sampleDataNotice([{ isSample: true }, { isSample: true }])).toMatch(/These reports are made-up/);
-    expect(sampleDataNotice([{ isSample: true }, { isSample: false }])).toMatch(/Some rows below/);
+    expect(sampleDataNotice([{ isSample: true }, { isSample: false }])).toMatch(/Some reports in the totals/);
     expect(sampleDataNotice([{ isSample: false }])).toBeNull();
   });
 });
@@ -53,7 +54,31 @@ describe("local store access", () => {
     expect(hidden).toBeTruthy();
     expect(await store.getReport(learner, hidden!.id)).toBeNull();
     expect(await store.markResolved(learner, hidden!.id, new Date())).toBeNull();
+    expect(await store.deleteReport(learner, hidden!.id)).toBe(false);
     await expect(store.reloadSample(learner)).rejects.toBeInstanceOf(AppError);
+  });
+
+  it("lets a learner remove their own report and an instructor remove any report", async () => {
+    const store = new MemoryStore();
+    const learner = demoUser("learner");
+    const instructor = demoUser("instructor");
+    const own = (await store.listReports(learner))[0];
+    expect(own).toBeTruthy();
+    expect(await store.deleteReport(learner, own!.id)).toBe(true);
+    expect(await store.getReport(learner, own!.id)).toBeNull();
+    const leftover = (await store.listReports(instructor)).find((report) => report.userId !== instructor.id);
+    expect(leftover).toBeTruthy();
+    expect(await store.deleteReport(instructor, leftover!.id)).toBe(true);
+    expect(await store.getReport(instructor, leftover!.id)).toBeNull();
+  });
+
+  it("hides older rows from the recent list and keeps the totals", () => {
+    const reports = sampleReports();
+    const recent = recentReports(reports, 8);
+    expect(recent.shown).toHaveLength(8);
+    expect(recent.hiddenCount).toBe(4);
+    expect(hiddenReportsNote(recent.hiddenCount)).toBe("4 older reports are not listed here.");
+    expect(dashboardFromReports(reports).totalReports).toBe(12);
   });
 });
 
@@ -158,5 +183,23 @@ describe("hint flow", () => {
     expect(result.report.rawTextScrubbed).not.toContain("AKIA");
     expect(result.report.rawTextScrubbed).not.toContain("ops@example.com");
     expect(result.report.rawTextScrubbed).not.toContain("secret");
+  });
+
+  it("does not return a leftover stored secret when a report is read back", async () => {
+    const secret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+    const dirty = sampleReports()[0]!;
+    const store = new MemoryStore([
+      {
+        ...dirty,
+        id: "legacy-secret",
+        userId: demoUser("learner").id,
+        isSample: false,
+        rawTextScrubbed: `Error: AccessDenied calling PutObject with key [redacted] and secret ${secret}`,
+      },
+    ]);
+    const listed = await store.listReports(demoUser("learner"));
+    expect(listed[0]?.rawTextScrubbed).not.toContain(secret);
+    const loaded = await store.getReport(demoUser("learner"), "legacy-secret");
+    expect(loaded?.rawTextScrubbed).not.toContain(secret);
   });
 });

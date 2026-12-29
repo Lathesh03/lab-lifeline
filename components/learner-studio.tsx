@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { RemoveReportButton } from "@/components/remove-report-button";
 import { formatCoachText } from "@/lib/format";
+import { hiddenReportsNote, recentReports } from "@/lib/reports";
 import { SAMPLE_ERRORS } from "@/lib/sample-errors";
 import { MAX_INPUT_CHARS } from "@/lib/scrub";
 import type { ErrorReport, Topic } from "@/lib/types";
@@ -100,6 +102,8 @@ export function LearnerStudio({ initialReports }: { initialReports: ErrorReport[
   }
 
   const latest = report?.hints.at(-1);
+  const history = recentReports(initialReports);
+  const historyNote = hiddenReportsNote(history.hiddenCount);
 
   return (
     <div className="grid gap-8">
@@ -280,21 +284,35 @@ export function LearnerStudio({ initialReports }: { initialReports: ErrorReport[
         {initialReports.length === 0 ? (
           <p className="surface-card mt-3 rounded-2xl px-4 py-5 text-muted">None yet. Paste an error above.</p>
         ) : (
-          <ul className="mt-3 grid gap-3">
-            {initialReports.map((item) => (
-              <li key={item.id} className="surface-card min-w-0 rounded-2xl px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{item.category}</span>
-                  {item.isSample ? <span className="pill bg-sample text-ink">Sample data</span> : null}
-                  <span className="pill bg-hint text-muted">
-                    Hint {item.hintLevelReached}
-                    {item.resolved ? " · fixed" : " · open"}
-                  </span>
-                </div>
-                <p className="report-snippet mt-2">{item.rawTextScrubbed}</p>
-              </li>
-            ))}
-          </ul>
+          <>
+            {historyNote ? <p className="mt-2 text-sm text-muted">{historyNote}</p> : null}
+            <ul className="mt-3 grid gap-3">
+              {history.shown.map((item) => (
+                <li key={item.id} className="surface-card min-w-0 rounded-2xl px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold">{item.category}</span>
+                      {item.isSample ? <span className="pill bg-sample text-ink">Sample data</span> : null}
+                      <span className="pill bg-hint text-muted">
+                        Hint {item.hintLevelReached}
+                        {item.resolved ? " · fixed" : " · open"}
+                      </span>
+                    </div>
+                    <RemoveReportButton
+                      reportId={item.id}
+                      onRemoved={(reportId) => {
+                        if (report?.id === reportId) {
+                          setReport(null);
+                          setFixedMessage(null);
+                        }
+                      }}
+                    />
+                  </div>
+                  <p className="report-snippet mt-2">{item.rawTextScrubbed}</p>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </div>

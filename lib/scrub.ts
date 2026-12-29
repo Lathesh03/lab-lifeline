@@ -19,6 +19,8 @@ const PATTERNS: { name: string; re: RegExp }[] = [
   { name: "email", re: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi },
 ];
 
+import type { ErrorReport } from "@/lib/types";
+
 export type ScrubResult = {
   text: string;
   redacted: string[];
@@ -35,4 +37,20 @@ export function scrubSecrets(input: string): ScrubResult {
     text = text.replace(pattern.re, "[redacted]");
   }
   return { text, redacted };
+}
+
+/**
+ * Older rows were saved before every secret pattern existed. Scrub again on
+ * read so a stored key cannot appear in a list, a hint, or a later model call.
+ */
+export function scrubStoredReport(report: ErrorReport): ErrorReport {
+  return {
+    ...report,
+    rawTextScrubbed: scrubSecrets(report.rawTextScrubbed).text,
+    explanation: scrubSecrets(report.explanation).text,
+    hints: report.hints.map((hint) => ({
+      ...hint,
+      hintText: scrubSecrets(hint.hintText).text,
+    })),
+  };
 }

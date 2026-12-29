@@ -45,5 +45,5 @@ export function sampleDataNotice(reports: { isSample: boolean }[]): string | nul
   if (reports.every((report) => report.isSample)) {
     return "Sample data. These reports are made-up lab errors for the demo. They are not real learner records.";
   }
-  return "Sample data. Some rows below are made-up lab errors for the demo. The other rows are reports from this site.";
+  return "Sample data. Some reports in the totals are made-up lab errors for the demo. The other reports are from this site.";
 }

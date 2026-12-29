@@ -62,7 +62,10 @@ export function reviewHint(
   if (facts.laterFailure && !mentionsLater(hint, facts.laterFailure, request.level)) {
     return request.level >= 3 ? "no-shape" : "ungrounded";
   }
-  if (request.level === 1) return null;
+  if (request.level === 1) {
+    if (facts.principal && textHasToken(hint, facts.principal)) return "ungrounded";
+    return null;
+  }
   const tokens = concreteTokens(facts);
   const fresh = tokens.filter(
     (token) => textHasToken(hint, token) && !request.priorHints.some((prior) => textHasToken(prior, token)),
@@ -73,6 +76,7 @@ export function reviewHint(
     return null;
   }
   if (!hasNewShape(hint, request.priorHints)) return "no-shape";
+  if (facts.kind === "linux-permission" && /file system/i.test(hint)) return "no-shape";
   return null;
 }
 

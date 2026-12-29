@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HINTS_PER_HOUR, countRecentHints, isOverHintLimit } from "@/lib/rate-limit";
-import { MAX_INPUT_CHARS, scrubSecrets } from "@/lib/scrub";
+import { MAX_INPUT_CHARS, scrubSecrets, scrubStoredReport } from "@/lib/scrub";
 import { readSession, signSession } from "@/lib/session";
 import { demoUser } from "@/lib/demo-users";
 
@@ -44,6 +44,28 @@ describe("secret scrubbing", () => {
     const result = scrubSecrets("The lab says the secret is in the instructions, not in this error.");
     expect(result.text).toContain("secret is in the instructions");
     expect(result.redacted).toEqual([]);
+  });
+
+  it("scrubs a leftover stored row that still holds a fake secret", () => {
+    const secret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+    const cleaned = scrubStoredReport({
+      id: "old-1",
+      userId: "demo-learner",
+      learnerLabel: "Demo learner",
+      rawTextScrubbed: `Error: AccessDenied calling PutObject with key [redacted] and secret ${secret}`,
+      topic: "aws",
+      category: "S3 access denied",
+      explanation: "S3 refused the upload.",
+      hintLevelReached: 1,
+      resolved: false,
+      isSample: false,
+      createdAt: "2026-12-25T21:18:00.000Z",
+      resolvedAt: null,
+      hints: [{ level: 1, hintText: "Look at the identity that signed the call.", createdAt: "2026-12-25T21:18:00.000Z" }],
+    });
+    expect(cleaned.rawTextScrubbed).toContain("AccessDenied");
+    expect(cleaned.rawTextScrubbed).not.toContain(secret);
+    expect(cleaned.rawTextScrubbed).toContain("[redacted]");
   });
 
   it("caps the documented input size", () => {
@@ -89,5 +111,13 @@ describe("migration safety", () => {
     expect(sql).not.toMatch(/security definer/i);
     expect(sql).toContain('references auth."user"(id)');
     expect(sql).toContain("role = 'instructor'");
+  });
+
+  it("lets an instructor delete a leftover report without opening every row", () => {
+    const later = readFileSync("migrations/20261229175300_instructor_delete_reports.sql", "utf8");
+    expect(later).toContain('create policy "error_reports_delete_instructor"');
+    expect(later).toContain("role = 'instructor'");
+    expect(later).not.toMatch(/using\s*\(\s*true\s*\)/i);
+    expect(later).not.toMatch(/security definer/i);
   });
 });
