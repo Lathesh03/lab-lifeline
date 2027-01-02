@@ -83,7 +83,7 @@ Secrets are removed first: AWS access keys, secret keys, passwords, bearer token
 
 ## Deploy on Amplify Gen 3
 
-Nothing in this repo has been deployed. Lab Lifeline is live at [lab-lifeline.amplify.app](https://lab-lifeline.amplify.app/). Follow these steps on your own PC to deploy your own copy (AWS CLI 2.35 or newer). Stay on the Basic plan. Do not deploy to production until you have looked at the preview site.
+Lab Lifeline is live at [lab-lifeline.amplify.app](https://lab-lifeline.amplify.app/). Follow these steps on your own PC to deploy your own copy (AWS CLI 2.35 or newer). Stay on the Basic plan. Do not deploy to production until you have looked at the preview site.
 
 1. Sign in. The skill's path is `aws login`, then `aws sts get-caller-identity`.
 2. Install Docker Desktop (or Finch) if you want the local stack. Then, in this folder:
