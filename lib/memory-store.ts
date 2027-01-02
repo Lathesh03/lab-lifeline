@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { authenticateDemo, demoUser } from "@/lib/demo-users";
 import { AppError } from "@/lib/errors";
 import { sampleReports } from "@/lib/sample-seed";
+import { scrubStoredReport } from "@/lib/scrub";
 import type { ErrorReport, HintLevel, SessionUser, Topic } from "@/lib/types";
 
 export type NewReportInput = {
@@ -46,13 +47,13 @@ export class MemoryStore {
     return this.visible(user)
       .slice()
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-      .map(cloneReport);
+      .map((report) => scrubStoredReport(cloneReport(report)));
   }
 
   async getReport(user: SessionUser, id: string): Promise<ErrorReport | null> {
     const report = this.reports.find((item) => item.id === id);
     if (!report || !this.canRead(user, report)) return null;
-    return cloneReport(report);
+    return scrubStoredReport(cloneReport(report));
   }
 
   async hintRequestTimes(userId: string): Promise<string[]> {
@@ -79,7 +80,7 @@ export class MemoryStore {
       hints: [{ level: 1, hintText: input.hintText, createdAt: now }],
     };
     this.reports.push(report);
-    return cloneReport(report);
+    return scrubStoredReport(cloneReport(report));
   }
 
   async addStrongerHint(input: StrongerHintInput): Promise<ErrorReport | null> {
@@ -92,7 +93,7 @@ export class MemoryStore {
       hintText: input.hintText,
       createdAt: input.now.toISOString(),
     });
-    return cloneReport(report);
+    return scrubStoredReport(cloneReport(report));
   }
 
   async markResolved(user: SessionUser, id: string, now: Date): Promise<ErrorReport | null> {
@@ -102,7 +103,14 @@ export class MemoryStore {
       report.resolved = true;
       report.resolvedAt = now.toISOString();
     }
-    return cloneReport(report);
+    return scrubStoredReport(cloneReport(report));
+  }
+
+  async deleteReport(user: SessionUser, id: string): Promise<boolean> {
+    const report = this.reports.find((item) => item.id === id);
+    if (!report || !this.canDelete(user, report)) return false;
+    this.reports = this.reports.filter((item) => item.id !== id);
+    return true;
   }
 
   async reloadSample(user: SessionUser): Promise<void> {
@@ -119,6 +127,10 @@ export class MemoryStore {
   }
 
   private canRead(user: SessionUser, report: ErrorReport): boolean {
+    return user.role === "instructor" || report.userId === user.id;
+  }
+
+  private canDelete(user: SessionUser, report: ErrorReport): boolean {
     return user.role === "instructor" || report.userId === user.id;
   }
 }

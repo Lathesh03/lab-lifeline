@@ -69,7 +69,7 @@ The local demo signs a cookie with a development-only secret. Do not put this mo
 3. **Give me a stronger hint** goes to Hint 2, then Hint 3. Hint 3 is more specific and still not the full fix.
 4. **I fixed it!** stores the time and the hint level.
 
-Secrets are removed first: AWS access keys, secret keys, passwords, bearer tokens, common personal-access tokens, and email addresses.
+Secrets are removed first: AWS access keys, secret keys, passwords, bearer tokens, common personal-access tokens, and email addresses. Rows saved before a scrubber fix are scrubbed again when they are read. **Your reports** shows the 8 most recent rows. A learner can remove their own report.
 
 ## What the instructor sees
 
@@ -79,7 +79,7 @@ Secrets are removed first: AWS access keys, secret keys, passwords, bearer token
 - Median time from paste to **I fixed it**
 - Top categories, as the "reteach this week" list
 
-**Reload sample data** restores the made-up reports. On a real backend those rows are saved on the instructor account and still labeled Sample data. Learners only see their own reports.
+**Reload sample data** restores the made-up reports. On a real backend those rows are saved on the instructor account and still labeled Sample data. Learners only see their own reports. **Recent reports** shows the 8 newest rows. Dashboard totals still count every report. An instructor can remove a bad row, including a leftover demo paste.
 
 ## Deploy on Amplify Gen 3
 

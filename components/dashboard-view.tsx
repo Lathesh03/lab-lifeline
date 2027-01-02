@@ -1,5 +1,7 @@
 import { LocalTime } from "@/components/local-time";
+import { RemoveReportButton } from "@/components/remove-report-button";
 import { formatDuration } from "@/lib/format";
+import { hiddenReportsNote, recentReports } from "@/lib/reports";
 import { sampleDataNotice } from "@/lib/stats";
 import type { DashboardStats, ErrorReport } from "@/lib/types";
 
@@ -15,6 +17,8 @@ export function DashboardView({
   const max = stats.categories[0]?.count ?? 1;
   const reteach = stats.categories.slice(0, 3).map((item) => item.category);
   const sampleNotice = sampleDataNotice(reports);
+  const recent = recentReports(reports);
+  const recentNote = hiddenReportsNote(recent.hiddenCount);
 
   return (
     <div className="grid gap-6">
@@ -101,26 +105,32 @@ export function DashboardView({
             No reports yet. Learner pastes will show up here.
           </p>
         ) : (
-          <ul className="mt-3 grid gap-3">
-            {reports.map((report) => (
-              <li key={report.id} className="surface-card min-w-0 rounded-2xl px-4 py-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{report.category}</span>
-                  <span className="pill bg-hint text-muted">{report.learnerLabel}</span>
-                  {report.isSample ? <span className="pill bg-sample text-ink">Sample data</span> : null}
-                  <span className={`pill ${report.resolved ? "bg-good-bg text-good" : "bg-hint text-muted"}`}>
-                    {report.resolved ? "Fixed" : "Still open"}
-                  </span>
-                </div>
-                <p className="report-snippet mt-2">{report.rawTextScrubbed}</p>
-                <p className="mt-2 text-sm text-muted">
-                  Hint {report.hintLevelReached}
-                  {" · "}
-                  <LocalTime iso={report.createdAt} />
-                </p>
-              </li>
-            ))}
-          </ul>
+          <>
+            {recentNote ? <p className="mt-2 text-sm text-muted">{recentNote}</p> : null}
+            <ul className="mt-3 grid gap-3">
+              {recent.shown.map((report) => (
+                <li key={report.id} className="surface-card min-w-0 rounded-2xl px-4 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold">{report.category}</span>
+                      <span className="pill bg-hint text-muted">{report.learnerLabel}</span>
+                      {report.isSample ? <span className="pill bg-sample text-ink">Sample data</span> : null}
+                      <span className={`pill ${report.resolved ? "bg-good-bg text-good" : "bg-hint text-muted"}`}>
+                        {report.resolved ? "Fixed" : "Still open"}
+                      </span>
+                    </div>
+                    <RemoveReportButton reportId={report.id} />
+                  </div>
+                  <p className="report-snippet mt-2">{report.rawTextScrubbed}</p>
+                  <p className="mt-2 text-sm text-muted">
+                    Hint {report.hintLevelReached}
+                    {" · "}
+                    <LocalTime iso={report.createdAt} />
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </div>

@@ -9,9 +9,9 @@ Keys: "explanation" (1 or 2 plain sentences), "hint" (one hint at the requested 
 
 Each level must be clearly more specific than the one before, using details that appear in the lab output. Do not invent names, ARNs, ports, or addresses.
 
-Level 1 names the area only (IAM, a security group, file permissions, the Docker service). Do not name the specific action, ARN, port, principal, or the edit to make.
+Level 1 names the area only (IAM, a security group, file permissions, the Docker service). Do not name the specific action, ARN, port, principal, IAM user, or the edit to make.
 Level 2 names the exact thing from the error: the action, resource, principal, port, path, or rule. Do not describe the edit yet.
-Level 3 shows the shape of the fix in words: where to change it, and the outline. For a missing Allow, that is an Allow statement for that one action and resource on that user or role. For a timeout to an EC2 address on port 22, that is an inbound rule for that port from the learner's current IP on the EC2 Security tab. For a script, that is the execute bit on that file. It is still not a full answer.
+Level 3 shows the shape of the fix in words: where to change it, and the outline. For a missing Allow, that is an Allow statement for that one action and resource on that user or role. For a timeout to an EC2 address on port 22, that is an inbound rule for that port from the learner's current IP on the EC2 Security tab. For a script, name that file and the execute bit. Do not say "in the file system". It is still not a full answer.
 
 When the facts say explicit deny, or the blocking policy is a service control policy, a resource-based policy, a permissions boundary, or a session policy: do not tell the learner to add an Allow. An Allow cannot override that. Level 1 says it is an explicit deny, not a missing Allow. Level 2 names the policy type written in the error, plus the action and the caller. Level 3 names the place to look (AWS Organizations for a service control policy, the resource's policy, the permissions boundary, or the session policy) and says an admin may need to change it.
 An assumed-role ARN is an IAM role, not a user. Do not call that caller a user.
@@ -145,7 +145,7 @@ function levelTask(level: HintRequest["level"], unused: string[], facts: ErrorFa
       ? `Name the exact thing. Include at least one detail earlier hints left out: ${unused.join(", ")}.`
       : "Name what to compare in the policy or rule. Do not paraphrase the earlier hint.";
   }
-  return "Show the shape of the fix in one or two sentences: where to change it, and the outline of that change. Do not write JSON or a command.";
+  return "Show the shape of the fix in one or two sentences: where to change it, and the outline of that change. For a script, name the file and the execute bit. Do not say in the file system. Do not write JSON or a command.";
 }
 
 function reasonLine(problem: HintProblem, unused: string[], facts: ErrorFacts): string {

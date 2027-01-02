@@ -63,6 +63,9 @@ describe("mock hints escalate from the error", () => {
     expectDistinct(hints);
     expect(hints[0]).not.toContain("s3:PutObject");
     expect(hints[0]).not.toContain("dev-deploy-bot");
+    expect(
+      reviewHint("Check the IAM policy attached to dev-deploy-bot.", { level: 1, priorHints: [] }, extractErrorFacts(S3_ERROR)),
+    ).toBe("ungrounded");
     expect(hints[1]).toContain("s3:PutObject");
     expect(hints[1]).toContain("arn:aws:s3:::prod-app-assets-9f3a/config/settings.json");
     expect(hints[1]).toContain("dev-deploy-bot");
@@ -338,6 +341,16 @@ describe("prompt and review", () => {
     const hints = await mockLevels("ls /tmp/other\nbash: ./deploy.sh: Permission denied", "linux");
     expect(hints[1]).toContain("./deploy.sh");
     expect(hints[1]).not.toContain("/tmp/other");
+    expect(hints[2]).toContain("./deploy.sh");
+    expect(hints[2]).toMatch(/execute bit/i);
+    expect(hints[2]).not.toMatch(/file system/i);
+    expect(
+      reviewHint(
+        "Modify the execute bit for the file ./deploy.sh in the file system.",
+        { level: 3, priorHints: hints.slice(0, 2) },
+        extractErrorFacts("bash: ./deploy.sh: Permission denied"),
+      ),
+    ).toBe("no-shape");
   });
 
   it("mentions a second exception after Caused by", async () => {
