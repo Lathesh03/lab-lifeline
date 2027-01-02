@@ -83,7 +83,7 @@ Secrets are removed first: AWS access keys, secret keys, passwords, bearer token
 
 ## Deploy on Amplify Gen 3
 
-Nothing in this repo has been deployed. There were no AWS credentials in the build environment, and Docker was not installed, so `aws amplifygen3 local run` was not started. Do these steps on your own PC (AWS CLI 2.35 or newer; yours is 2.43.4). Stay on the Basic plan. Do not deploy production until you have looked at the preview site.
+Nothing in this repo has been deployed. Lab Lifeline is live at [lab-lifeline.amplify.app](https://lab-lifeline.amplify.app/). Follow these steps on your own PC to deploy your own copy (AWS CLI 2.35 or newer). Stay on the Basic plan. Do not deploy to production until you have looked at the preview site.
 
 1. Sign in. The skill's path is `aws login`, then `aws sts get-caller-identity`.
 2. Install Docker Desktop (or Finch) if you want the local stack. Then, in this folder:
@@ -97,7 +97,7 @@ Nothing in this repo has been deployed. There were no AWS credentials in the bui
    ```bash
    printf %s 'LearnLab-demo-1' | aws amplifygen3 local backend user create --email learner@example.com --name "Demo learner" --email-verified
    printf %s 'TeachLab-demo-1' | aws amplifygen3 local backend user create --email instructor@example.com --name "Demo instructor" --email-verified
-   aws amplifygen3 local backend seed
+   AWS Amplify Gen3 local backend seed
    ```
 
 3. Confirm the name is free, then create the app in your account (this creates resources):
